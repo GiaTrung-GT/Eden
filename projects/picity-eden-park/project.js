@@ -25,7 +25,8 @@
     towerOf: { 'P1.1': 'P1', 'P1.2': 'P1' },   // hai cánh trong dữ liệu căn thuộc cùng một tháp
     officetel: ['P1.2'],
     unconfirmed: ['P1.1', 'P1.2'],   // mã căn suy theo bảng thống kê, chờ đối chiếu
-    floors: { from: 6, to: 30, podium: 17.8, height: 3.3, top: 108.5 },
+    model3d: true,                     // có model3d.js xuất từ SketchUp (tools/mo_hinh)
+  floors: { from: 6, to: 30, podium: 17.8, height: 3.3, top: 108.5 },
     types: {
       S: ['Studio', 35.11, 38.38], S1: ['Studio', 34.98, 38.38], A: ['1 phòng ngủ', 39.72, 43.29],
       B: ['2 phòng ngủ', 47.77, 52.62], B1: ['2 phòng ngủ', 48.05, 52.62], C: ['2 phòng ngủ', 56.02, 62.73],

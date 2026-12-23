@@ -76,11 +76,12 @@
   function compile() {
     const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n,c;uniform mat4 m;uniform vec3 sun;uniform float lit,hot,shade,grow;uniform vec4 rect;varying vec3 v;varying vec2 uv;varying float f;void main(){uv=vec2((p.x-rect.x)/rect.z,(rect.y-p.y)/rect.w);gl_Position=m*vec4(p+n*grow,1.);float d=max(dot(n,sun),0.);float amb=sun.z>0.?.76:.42;vec3 k=hot>.5?vec3(.25,.55,.98)*dot(c,vec3(.3,.6,.1))*1.08:c;f=lit>.5?amb+.3*d*step(0.,sun.z):shade;v=k*f;}'));
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n,c;uniform mat4 m;uniform vec3 sun;uniform float lit,hot,shade,grow,unit;uniform vec4 rect;varying vec3 v;varying vec2 uv;varying float f;void main(){uv=vec2((p.x-rect.x)/rect.z,(rect.y-p.y)/rect.w);gl_Position=m*vec4(p*unit+n*grow,1.);float d=max(dot(n,sun),0.);float amb=sun.z>0.?.76:.42;vec3 k=hot>.5?vec3(.25,.55,.98)*dot(c,vec3(.3,.6,.1))*1.08:c;f=lit>.5?amb+.3*d*step(0.,sun.z):shade;v=k*f;}'));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 v;varying vec2 uv;varying float f;uniform float a,tex;uniform sampler2D map;void main(){vec3 k=v;if(tex>.5&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)k=texture2D(map,uv).rgb*f;gl_FragColor=vec4(k,a);}'));
     gl.linkProgram(prog); gl.useProgram(prog);
     loc = { p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n'), c: gl.getAttribLocation(prog, 'c') };
-    for (const u of ['m', 'sun', 'lit', 'a', 'hot', 'shade', 'grow', 'tex', 'rect']) loc[u] = gl.getUniformLocation(prog, u);
+    for (const u of ['m', 'sun', 'lit', 'a', 'hot', 'shade', 'grow', 'unit', 'tex', 'rect']) loc[u] = gl.getUniformLocation(prog, u);
+    gl.uniform1f(loc.unit, 1);
   }
   // ảnh nền sân vườn (đường dạo, cây, nước); chưa tải xong hoặc dự án không có thì hiện màu trơn
   const maps = {};
@@ -226,6 +227,120 @@
   }
   const lotMeshes = new Map();            // nhà liền kề đang chỉ/đang chọn, vẽ lại bằng màu xanh
 
+  /* ---------- Mô hình chi tiết xuất từ SketchUp (model3d.js) ----------
+     Mỗi đỉnh 12 byte: toạ độ cm (Int16 x3), pháp tuyến (Int8 x3), màu (Uint8 x3). Tách riêng từng tháp,
+     từng căn liền kề để tô xanh khi khách chỉ vào. */
+  function buildModel(done) {
+    const M3 = window.MODEL3D, bin = atob(M3.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dv = new DataView(bytes.buffer); let o = 0;
+    const u32 = () => { o += 4; return dv.getUint32(o - 4, true); }, f32 = () => { o += 4; return dv.getFloat32(o - 4, true); }, u16 = () => { o += 2; return dv.getUint16(o - 2, true); };
+    const rots = Array.from({ length: u32() }, () => Array.from({ length: 9 }, f32));
+    const defs = Array.from({ length: u32() }, () => {
+      const origin = [f32(), f32(), f32()], step = f32(), nv = u32(), nt = u32();
+      const verts = new Float32Array(nv * 3); for (let i = 0; i < nv * 3; i++) verts[i] = origin[i % 3] + u16() * step;
+      const idx = new Uint16Array(nt * 3); for (let i = 0; i < nt * 3; i++) idx[i] = u16();
+      const col = bytes.subarray(o, o + nt); o += nt;
+      const kids = Array.from({ length: u32() }, () => { const id = u16(), c = bytes[o++], r = u32(); return { id, c, m: rots[r].concat(f32(), f32(), f32()) }; });
+      return { verts, idx, col, kids };
+    });
+    const colors = M3.colors.map(h => rgb(h).map(v => Math.round(v * 255)));
+    const apply = (m, x, y, z) => [m[0] * x + m[3] * y + m[6] * z + m[9], m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]];
+    const mul = (A, C) => [0, 3, 6].flatMap(j => [0, 1, 2].map(r => A[r] * C[j] + A[r + 3] * C[j + 1] + A[r + 6] * C[j + 2])).concat(apply(A, C[9], C[10], C[11]));
+    const parts = new Map();
+    const part = key => { if (!parts.has(key)) parts.set(key, { n: 0, buf: new ArrayBuffer(36 * 256) }); return parts.get(key); };
+    const lots = B.houses.map(h => ({ h, c: Math.cos(rad(h.a)), s: Math.sin(rad(h.a)), W: (h.a ? h.d : h.w) / 2, D: (h.a ? h.w : h.d) / 2 }));
+    const near = (poly, x, y) => inPoly(x, y, poly) ? 0 : Math.min(...poly.map((a, i) => {
+      const e = poly[(i + 1) % poly.length], dx = e[0] - a[0], dy = e[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - a[0] - k * dx, y - a[1] - k * dy);
+    }));
+    const ownerAt = (x, y, z) => {
+      if (z > F.podium + 0.6) { let best = 'other', d = 4; for (const t of B.towers) { const k = near(t.p, x, y); if (k < d) { d = k; best = t.id; } } return best; }
+      if (z < 19) {
+        let best = 'other', d = 1.15;
+        for (const l of lots) {
+          const dx = x - l.h.x, dy = y - l.h.y; if (Math.abs(dx) > 16 || Math.abs(dy) > 16) continue;
+          const k = Math.max(Math.abs(dx * l.c + dy * l.s) / l.W, Math.abs(dy * l.c - dx * l.s) / l.D);
+          if (k < d) { d = k; best = l.h.code; }
+        }
+        return best;
+      }
+      return 'other';
+    };
+    const cells = new Map();               // nhớ chủ sở hữu theo ô nửa mét, khỏi tính lại cho từng tam giác
+    const owner = (x, y, z) => {
+      const key = ((Math.floor(x * 2) + 4096) * 8192 + Math.floor(y * 2) + 4096) * 4 + (z > F.podium + 0.6 ? 2 : z < 19 ? 1 : 0);
+      let id = cells.get(key); if (id === undefined) cells.set(key, id = ownerAt(x, y, z));
+      return id;
+    };
+    const stack = [[defs.length - 1, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], M3.fallback]];
+    function emit([id, m, inherit]) {
+      const d = defs[id];
+      for (let i = d.kids.length - 1; i >= 0; i--) { const k = d.kids[i]; stack.push([k.id, mul(m, k.m), k.c === 255 ? inherit : k.c]); }
+      if (!d.col.length) return;
+      const det = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[3] * (m[1] * m[8] - m[2] * m[7]) + m[6] * (m[1] * m[5] - m[2] * m[4]);
+      const world = new Float32Array(d.verts.length), v = d.verts;
+      for (let i = 0; i < v.length; i += 3) {
+        const x = v[i], y = v[i + 1], z = v[i + 2];
+        world[i] = m[0] * x + m[3] * y + m[6] * z + m[9];
+        world[i + 1] = m[1] * x + m[4] * y + m[7] * z + m[10];
+        world[i + 2] = m[2] * x + m[5] * y + m[8] * z + m[11] + M3.zoff;
+      }
+      for (let t = 0; t < d.col.length; t++) {
+        const a = d.idx[t * 3] * 3, e = d.idx[t * 3 + (det < 0 ? 2 : 1)] * 3, g = d.idx[t * 3 + (det < 0 ? 1 : 2)] * 3;
+        if (world[a + 2] < 0.3 && world[e + 2] < 0.3 && world[g + 2] < 0.3) continue;     // mặt đất: đã có nền sân vườn
+        const ux = world[e] - world[a], uy = world[e + 1] - world[a + 1], uz = world[e + 2] - world[a + 2];
+        const vx = world[g] - world[a], vy = world[g + 1] - world[a + 1], vz = world[g + 2] - world[a + 2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const L = 127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= L; ny *= L; nz *= L;
+        const P = part(owner((world[a] + world[e] + world[g]) / 3, (world[a + 1] + world[e + 1] + world[g + 1]) / 3, (world[a + 2] + world[e + 2] + world[g + 2]) / 3));
+        if ((P.n + 3) * 12 > P.buf.byteLength) { const more = new ArrayBuffer(P.buf.byteLength * 2); new Uint8Array(more).set(new Uint8Array(P.buf)); P.buf = more; P.s = null; }
+        if (!P.s) { P.s = new Int16Array(P.buf); P.i = new Int8Array(P.buf); P.u = new Uint8Array(P.buf); }
+        const c = colors[d.col[t] === 255 ? inherit : d.col[t]];
+        for (let k = 0; k < 3; k++) {
+          const q = k === 0 ? a : k === 1 ? e : g, at = P.n++ * 12;
+          P.s[at / 2] = Math.round((world[q] - CX) * 100); P.s[at / 2 + 1] = Math.round((world[q + 1] - CY) * 100); P.s[at / 2 + 2] = Math.round(world[q + 2] * 100);
+          P.i[at + 6] = nx; P.i[at + 7] = ny; P.i[at + 8] = nz;
+          P.u[at + 9] = c[0]; P.u[at + 10] = c[1]; P.u[at + 11] = c[2];
+        }
+      }
+    }
+    (function slice() {
+      const until = performance.now() + 14;
+      while (stack.length && performance.now() < until) emit(stack.pop());
+      if (stack.length) return setTimeout(slice);
+      done([...parts].map(([id, P]) => {
+        const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(P.buf, 0, P.n * 12), gl.STATIC_DRAW);
+        return { id, b, n: P.n };
+      }));
+    })();
+  }
+  function showModel() {
+    const into = meshes;                  // nếu trình duyệt dựng lại cảnh giữa chừng thì bỏ kết quả cũ
+    buildModel(model => { if (into === meshes) { into.model = model; canvas.dataset.model = 'ready'; redraw(); } });
+  }
+  function drawModel() {
+    gl.uniform1f(loc.unit, 0.01);
+    for (const m of meshes.model) {
+      gl.uniform1f(loc.hot, m.id === hot || m.id === card ? 1 : 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+      gl.vertexAttribPointer(loc.p, 3, gl.SHORT, false, 12, 0);
+      gl.vertexAttribPointer(loc.n, 3, gl.BYTE, true, 12, 6);
+      gl.vertexAttribPointer(loc.c, 3, gl.UNSIGNED_BYTE, true, 12, 9);
+      gl.drawArrays(gl.TRIANGLES, 0, m.n);
+    }
+    gl.uniform1f(loc.unit, 1); gl.uniform1f(loc.hot, 0);
+  }
+  // tải sau khi trang đã hiện, để khách không phải chờ; trong lúc chờ dùng hình khối đơn giản
+  let modelAsked = false;
+  function loadModel() {
+    if (!P.model3d || !window.ASSET || modelAsked) return;
+    modelAsked = true;
+    const s = document.createElement('script'); s.src = ASSET.dir + 'model3d.js' + ASSET.v;
+    s.onload = showModel;
+    document.body.append(s);
+  }
+
   function build() {
     lotMeshes.clear(); if (route) route.mesh = null;
     const ground = [], plate = [], solid = [], lines = [], roof = [];
@@ -261,9 +376,10 @@
     for (const h of B.houses) houseSolid(solid, h);
     const site = [], deck = [];
     flat(site, P.site, -0.05, '#e6ebd6');
-    for (const p of roofs) flat(deck, p, F.podium + 0.12, '#9db985');
+    for (const p of roofs) flat(deck, p, F.podium + (P.model3d ? 0.3 : 0.12), '#9db985');
     meshes = { ground: buffer(ground), plate: buffer(plate), site: buffer(site), deck: buffer(deck), solid: buffer(solid), roof: buffer(roof), lines: buffer(lines), towers, major: roadMesh(false), minor: roadMesh(true), rail: railMesh() };
     meshes.shadow = gl.createBuffer(); meshes.shadowRoof = gl.createBuffer(); meshes.mark = gl.createBuffer();
+    if (window.MODEL3D) showModel(); else loadModel();
   }
 
   function bind(b) {
@@ -338,12 +454,14 @@
     gl.depthMask(true);
     gl.uniform1f(loc.lit, 1);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+    if (meshes.model) drawModel(); else {
     draw(meshes.solid);
     for (const t of meshes.towers) { gl.uniform1f(loc.hot, t.id === hot || t.id === card ? 1 : 0); draw(t); }
     for (const id of new Set([hot, card])) {
       const h = id && B.houses.find(o => o.code === id); if (!h) continue;
       if (!lotMeshes.has(id)) { const out = []; houseSolid(out, h); lotMeshes.set(id, buffer(out)); }
       gl.uniform1f(loc.hot, 1); draw(lotMeshes.get(id));
+    }
     }
     gl.uniform1f(loc.hot, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -359,9 +477,9 @@
       // bóng tháp trên mái khối đế
       gl.clear(gl.STENCIL_BUFFER_BIT);
       gl.colorMask(false, false, false, false); gl.stencilFunc(gl.ALWAYS, 2, 0xff);
-      const mask = []; for (const p of roofs) flat(mask, p, F.podium + 0.15, '#000000'); drawData(meshes.mark, mask);
+      const mask = []; for (const p of roofs) flat(mask, p, F.podium + (P.model3d ? 0.33 : 0.15), '#000000'); drawData(meshes.mark, mask);
       gl.colorMask(true, true, true, true); gl.stencilFunc(gl.EQUAL, 2, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-      drawData(meshes.shadowRoof, shadowTris(solids.filter(o => o.tower), F.podium + 0.2, s));
+      drawData(meshes.shadowRoof, shadowTris(solids.filter(o => o.tower), F.podium + (P.model3d ? 0.38 : 0.2), s));
       gl.depthMask(true); gl.disable(gl.STENCIL_TEST);
     }
     if (route) {                                          // tuyến đang chọn: nổi trên mọi thứ, rộng đều ở mọi mức phóng
