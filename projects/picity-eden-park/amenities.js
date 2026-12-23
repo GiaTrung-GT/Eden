@@ -5,26 +5,26 @@
 window.AMENITIES = {
   levels: [
     { name: 'Tầng 1 · Sân vườn', image: 'am/plan-1.jpg', box: [0, 0, 2000, 1233], items: [
-      { name: 'Lối vào dự án', note: '', at: [1732, 885] },
+      { name: 'Lối vào dự án', photo: 'tk-loivao', note: '', at: [1732, 885] },
       { name: 'Cổng chào, nhà bảo vệ', photo: 'pc-cong', note: '', at: [1688, 1035] },
-      { name: 'Đồi cây xanh, bảng tên dự án', note: '', at: [1841, 1153] },
+      { name: 'Đồi cây xanh, bảng tên dự án', photo: 'tk-doicay', note: '', at: [1841, 1153] },
       { name: 'Đồi hoa lối vào', note: '', at: [1303, 937] },
       { name: 'Bãi cỏ trung tâm', photo: 'pc-baico', note: '', at: [1173, 865] },
-      { name: 'Khu thể dục ngoài trời', note: '', at: [1042, 878] },
+      { name: 'Khu thể dục ngoài trời', photo: 'tk-theduc', note: '', at: [1042, 878] },
       { name: 'Cầu thang Bồng Bềnh', photo: 'pc-cauthang', note: 'Nối tầng 1 và tầng 4', at: [982, 865] },
       { name: 'Góc đợi giao hàng', note: '', at: [903, 924] },
-      { name: 'Khu ngồi thư giãn', note: '', at: [1299, 837] },
-      { name: 'Sân chơi cát', note: '', at: [1243, 767] },
+      { name: 'Khu ngồi thư giãn', photo: 'tk-thugian', note: '', at: [1299, 837] },
+      { name: 'Sân chơi cát', photo: 'tk-catsan', note: '', at: [1243, 767] },
       { name: 'Mê cung lá tre', photo: 'pc-mecung', note: '', at: [1105, 767] },
       { name: 'Khu trò chơi dân gian', photo: 'pc-trochoi', note: '', at: [1128, 657] },
-      { name: 'Sàn thiền, yoga', note: '', at: [960, 711] },
-      { name: 'Sàn đọc sách ngoài trời', note: '', at: [884, 710] },
-      { name: 'Góc làm việc ngoài trời', note: '', at: [884, 647] },
+      { name: 'Sàn thiền, yoga', photo: 'tk-yoga', note: '', at: [960, 711] },
+      { name: 'Sàn đọc sách ngoài trời', photo: 'tk-docsach', note: '', at: [884, 710] },
+      { name: 'Góc làm việc ngoài trời', photo: 'tk-lamviec', note: '', at: [884, 647] },
       { name: 'Quảng trường trung tâm', photo: 'pc-quangtruong', note: '', at: [998, 601] },
       { name: 'Bậc ngồi khán đài', photo: 'pc-khandai', note: '', at: [997, 521] },
       { name: 'Đường dốc lên đồi', note: '', at: [900, 601] },
       { name: 'Khu BBQ trên đồi', note: '', at: [900, 472] },
-      { name: 'Sân bóng rổ Fraction Ball', note: '', at: [1105, 308] },
+      { name: 'Sân bóng rổ Fraction Ball', photo: 'tk-bongro', note: '', at: [1105, 308] },
       { name: 'Góc ngồi đợi xe', note: '', at: [1551, 937] },
       { name: 'Vườn hoa sắc màu', note: '', at: [467, 924] },
       { name: 'Sân tennis', note: '', at: [388, 865] },
@@ -53,13 +53,13 @@ window.AMENITIES = {
     ] },
     { name: 'Tầng 5 · Hồ bơi', image: 'am/plan-5.jpg', box: [0, 0, 1600, 1287], items: [
       { name: 'Hồ bơi suối vô cực', photo: 'pc-hoboi', note: 'Sâu 1,2 m', at: [887, 757] },
-      { name: 'Hồ bơi trẻ em và sân chơi nước', note: '', at: [887, 386] },
+      { name: 'Hồ bơi trẻ em và sân chơi nước', photo: 'tk-hotreem', note: '', at: [887, 386] },
       { name: 'Sàn hồ bơi', photo: 'pc-sanhoboi', note: '', at: [591, 576] },
       { name: 'Khu ngồi sục jacuzzi', note: '', at: [591, 684] },
-      { name: 'Vườn thiền', note: '', at: [410, 684] },
-      { name: 'Vườn yoga', note: '', at: [410, 817] },
+      { name: 'Vườn thiền', photo: 'tk-yoga', note: '', at: [410, 684] },
+      { name: 'Vườn yoga', photo: 'tk-yoga', note: '', at: [410, 817] },
       { name: 'Khu vui chơi, thể dục nhiều lứa tuổi', photo: 'pc-vuichoi', note: '', at: [164, 757] },
-      { name: 'Khu ngồi thư giãn', note: '', at: [85, 684] },
+      { name: 'Khu ngồi thư giãn', photo: 'tk-ghengoi', note: '', at: [85, 684] },
       { name: 'Khu tắm tráng', note: '', at: [591, 376] },
       { name: 'Lối lên phòng thay đồ', note: 'Tủ khoá, nam và nữ', at: [616, 244] },
       { name: 'Cầu đi bộ lá tre', photo: 'pc-caudibo', note: '', at: [887, 468] },
@@ -73,6 +73,7 @@ window.AMENITIES = {
   ],
   // ảnh lớn am/<file>.jpg, ảnh nhỏ am/<file>-nho.jpg; "level": chỉ hiện ở sơ đồ đó (không ghi thì hiện ở mọi sơ đồ)
   // ảnh pc-*: phối cảnh trong hồ sơ ý tưởng cảnh quan (bản cũ hơn sơ đồ)
+  // ảnh tk-*: ảnh tham khảo của công trình khác (cũng lấy từ hồ sơ ý tưởng), web tự gắn nhãn "ảnh tham khảo"
   photos: [
     { file: 'pc-tongthe', name: 'Toàn cảnh sân vườn trung tâm', level: 0 },
     { file: 'pc-cong', name: 'Cổng vào dự án', level: 0 },
@@ -94,5 +95,5 @@ window.AMENITIES = {
     { file: 'lienke-goc', name: 'Dãy nhà liền kề' },
     { file: 'lienke-tren', name: 'Nhà liền kề nhìn từ trên' }
   ],
-  note: 'Sơ đồ tầng 1 theo phương án ý tưởng cảnh quan, các tầng khác theo hồ sơ thiết kế cơ sở; thiết kế có thể điều chỉnh khi triển khai. Màu sắc, cây xanh và ảnh phối cảnh chỉ mang tính minh hoạ.'
+  note: 'Sơ đồ tầng 1 theo phương án ý tưởng cảnh quan, các tầng khác theo hồ sơ thiết kế cơ sở; thiết kế có thể điều chỉnh khi triển khai. Màu sắc, cây xanh và ảnh phối cảnh chỉ mang tính minh hoạ. Ảnh có nhãn “Tham khảo” chụp từ công trình khác, chỉ để gợi ý không gian.'
 };

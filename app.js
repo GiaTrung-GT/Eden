@@ -76,12 +76,79 @@
   function compile() {
     const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     prog = gl.createProgram();
+    ['p', 'n', 'c'].forEach((a, i) => gl.bindAttribLocation(prog, i, a));
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n,c;uniform mat4 m;uniform vec3 sun;uniform float lit,hot,shade,grow,unit;uniform vec4 rect;varying vec3 v;varying vec2 uv;varying float f;void main(){uv=vec2((p.x-rect.x)/rect.z,(rect.y-p.y)/rect.w);gl_Position=m*vec4(p*unit+n*grow,1.);float d=max(dot(n,sun),0.);float amb=sun.z>0.?.76:.42;vec3 k=hot>.5?vec3(.25,.55,.98)*dot(c,vec3(.3,.6,.1))*1.08:c;f=lit>.5?amb+.3*d*step(0.,sun.z):shade;v=k*f;}'));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 v;varying vec2 uv;varying float f;uniform float a,tex;uniform sampler2D map;void main(){vec3 k=v;if(tex>.5&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)k=texture2D(map,uv).rgb*f;gl_FragColor=vec4(k,a);}'));
     gl.linkProgram(prog); gl.useProgram(prog);
     loc = { p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n'), c: gl.getAttribLocation(prog, 'c') };
     for (const u of ['m', 'sun', 'lit', 'a', 'hot', 'shade', 'grow', 'unit', 'tex', 'rect']) loc[u] = gl.getUniformLocation(prog, u);
     gl.uniform1f(loc.unit, 1);
+    MAIN = { prog, loc };
+    sunSetup(sh);
+  }
+
+  /* ---------- Nắng và bóng râm (thẻ Hướng nắng) ----------
+     Vẽ công trình một lượt nhìn từ phía mặt trời để biết chỗ nào bị che, rồi tô hai màu tách bạch:
+     vàng = đang có nắng, xanh = trong bóng râm (mặt tường quay lưng với nắng hoặc bị khối khác che). */
+  let MAIN, SUN, DEPTH, smap, smapKey;
+  function sunSetup(sh) {
+    const make = (vs, fs, names) => {
+      const p = gl.createProgram(); ['p', 'n', 'c'].forEach((a, i) => gl.bindAttribLocation(p, i, a));
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision highp float;' + fs)); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;           // máy quá cũ: giữ cách đổ bóng đơn giản
+      const l = { p: 0, n: 1, c: 2 }; for (const u of names) l[u] = gl.getUniformLocation(p, u);
+      return { prog: p, loc: l };
+    };
+    const BOX = 'uniform vec3 lu,lv,ld,lo,ls;vec3 box(vec3 q){return (vec3(dot(q,lu),dot(q,lv),dot(q,ld))-lo)*ls;}';
+    DEPTH = make('attribute vec3 p;uniform float unit;varying float d;' + BOX + 'void main(){vec3 t=box(p*unit);d=t.z;gl_Position=vec4(t*2.-1.,1.);}',
+      'varying float d;void main(){float x=d*255.;gl_FragColor=vec4(floor(x)/255.,fract(x),0.,1.);}', ['unit', 'lu', 'lv', 'ld', 'lo', 'ls']);
+    SUN = make('attribute vec3 p,n,c;uniform mat4 m;uniform float lit,grow,unit;uniform vec4 rect;varying vec3 v,w,nn;varying vec2 uv;void main(){uv=vec2((p.x-rect.x)/rect.z,(rect.y-p.y)/rect.w);w=p*unit+n*grow;gl_Position=m*vec4(w,1.);nn=lit>.5?n:vec3(0.,0.,1.);v=c;}',
+      'varying vec3 v,w,nn;varying vec2 uv;uniform float a,tex,px;uniform vec3 sun,eye;uniform sampler2D map,smap;' + BOX
+      + 'float open(vec2 t,float z){vec4 k=texture2D(smap,t);float s=k.r+k.g/255.;return s>.999||z<=s+.001?.25:0.;}'
+      + 'void main(){vec3 k=v;if(tex>.5&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)k=texture2D(map,uv).rgb;'
+      + 'vec3 N=normalize(nn);if(dot(N,eye-w)<0.)N=-N;float nd=dot(N,sun),L=0.;'          // mặt vẽ ngược trong mô hình: lấy phía đang nhìn thấy
+      + 'if(nd>.02){vec3 t=box(w+N*.45+sun*.3);if(t.x<0.||t.x>1.||t.y<0.||t.y>1.)L=1.;else L=open(t.xy+vec2(px,px),t.z)+open(t.xy+vec2(-px,px),t.z)+open(t.xy+vec2(px,-px),t.z)+open(t.xy-vec2(px,px),t.z);}'
+      + 'float g=dot(k,vec3(.3,.6,.1));float land=step(w.z,.2);vec3 warm=mix(k,vec3(1.,.70,.10),mix(.6,.16,land))*(.96+.08*max(nd,0.));vec3 cold=mix(vec3(g),vec3(.17,.29,.62),.62)*.86;'
+      + 'gl_FragColor=vec4(mix(cold,warm,L),a);}',
+      ['m', 'sun', 'lit', 'a', 'hot', 'shade', 'grow', 'unit', 'tex', 'rect', 'eye', 'lu', 'lv', 'ld', 'lo', 'ls', 'px', 'map', 'smap']);
+    smap = null; smapKey = '';
+    if (!SUN || !DEPTH) return;
+    const size = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    const tex = gl.createTexture(), fb = gl.createFramebuffer(), rb = gl.createRenderbuffer();
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST);
+    for (const f of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, f, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) smap = { fb, size };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  // khung nhìn từ mặt trời: vừa khít khu đất, cao hơn đỉnh tháp
+  function sunBox(s) {
+    const flatLen = Math.hypot(s[0], s[1]), right = flatLen > 1e-4 ? [-s[1] / flatLen, s[0] / flatLen, 0] : [1, 0, 0];
+    const up = cross(s, right), away = s.map(v => -v), axes = [right, up, away];
+    const corners = P.site.flatMap(([x, y]) => [-1, F.top + 12].map(z => [x - CX, y - CY, z]));
+    const lo = axes.map(a => Math.min(...corners.map(q => dot(q, a))) - 4), hi = axes.map(a => Math.max(...corners.map(q => dot(q, a))) + 4);
+    return { lu: right, lv: up, ld: away, lo, ls: lo.map((v, i) => 1 / (hi[i] - v)) };
+  }
+  const sunUniforms = b => { for (const k of ['lu', 'lv', 'ld', 'lo', 'ls']) gl.uniform3fv(loc[k], b[k]); };
+  // chỉ vẽ lại khi mặt trời đổi (xoay mô hình thì dùng lại)
+  function shadowMap(box, s) {
+    const key = s.map(v => v.toFixed(4)).join() + (meshes.model ? 'm' : 'k');
+    if (key === smapKey && smap.of === meshes) return;
+    smapKey = key; smap.of = meshes;
+    loc = DEPTH.loc; gl.useProgram(DEPTH.prog);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, smap.fb); gl.viewport(0, 0, smap.size, smap.size);
+    gl.clearColor(1, 1, 1, 1); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(loc.unit, 1); sunUniforms(box);
+    if (meshes.model) drawModel(); else { draw(meshes.solid); meshes.towers.forEach(t => draw(t)); }
+    draw(meshes.decor);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   // ảnh nền sân vườn (đường dạo, cây, nước); chưa tải xong hoặc dự án không có thì hiện màu trơn
   const maps = {};
@@ -435,9 +502,15 @@
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    gl.viewport(0, 0, w, h);
     const cam = camera(w / h); mvp = cam.m;
     const sun = sunAt(state.month, state.minutes), s = sunVec(sun), day = s[2] > 0;
+    const sunMode = !!smap && state.tab === 'sun' && s[2] > 0.03 && view.dist < FAR, box = sunMode && sunBox(s);
+    if (sunMode) shadowMap(box, s);
+    ({ prog, loc } = sunMode ? SUN : MAIN); gl.useProgram(prog);
+    if (sunMode) {
+      sunUniforms(box); gl.uniform3fv(loc.eye, cam.eye); gl.uniform1f(loc.px, 0.6 / smap.size); gl.uniform1i(loc.map, 0); gl.uniform1i(loc.smap, 1); gl.uniform1f(loc.unit, 1);
+    }
+    gl.viewport(0, 0, w, h);
     gl.clearColor(...(day ? [0.98, 0.965, 0.925, 1] : [0.16, 0.2, 0.28, 1]));
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.uniformMatrix4fv(loc.m, false, new Float32Array(mvp));
@@ -472,7 +545,7 @@
     if (!maps.roof) draw(meshes.roof);                   // không có ảnh nền thì chỉ vẽ hồ bơi
     gl.uniform1f(loc.lit, 0); draw(meshes.lines, gl.LINES);
 
-    if (s[2] > 0.03) {                                   // bóng đổ
+    if (s[2] > 0.03 && !sunMode) {                       // bóng đổ đơn giản ở các thẻ khác
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.enable(gl.STENCIL_TEST); gl.depthMask(false); gl.uniform1f(loc.a, 0.3);
       gl.stencilFunc(gl.NOTEQUAL, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
@@ -721,6 +794,7 @@
     for (let m = 240; m < 1200; m++) if (sunAt(state.month, m).alt > rad(-0.83)) { rise = rise || m; set = m; }
     const s = sunAt(state.month, state.minutes), up = s.alt > 0;
     $('#timeOut').textContent = hhmm(state.minutes);
+    $('#sunKey').hidden = !up;
     $('#sunInfo').innerHTML = `Mọc <b>${hhmm(rise)}</b> hướng ${dirName(sunAt(state.month, rise).az)} · lặn <b>${hhmm(set)}</b> hướng ${dirName(sunAt(state.month, set).az)}<br>`
       + (up ? `Lúc ${hhmm(state.minutes)}: nắng từ hướng <b>${dirName(s.az)}</b>, cao ${Math.round(deg(s.alt))}°` : 'Mặt trời chưa mọc hoặc đã lặn');
   }
@@ -988,6 +1062,9 @@
   /* ---------- Tiện ích ---------- */
   const amSel = { level: -1, item: -1 };
   const amPath = f => 'projects/' + projectId + '/' + f;
+  // ba loại ảnh: tk-* chụp công trình khác, pc-* phối cảnh phương án ý tưởng (bản cũ), còn lại phối cảnh thiết kế
+  const amKind = f => /^tk-/.test(f) ? 'Ảnh tham khảo từ công trình khác, không phải Picity Eden Park'
+    : /^pc-/.test(f) ? 'Phối cảnh ý tưởng, thiết kế có thể thay đổi' : 'Phối cảnh minh hoạ';
   function amLevel(i) {
     const lv = AMEN.levels[i], [x0, y0, x1, y1] = lv.box;
     if (i === amSel.level) return;
@@ -998,7 +1075,7 @@
     img.src = amPath(lv.image); img.alt = 'Sơ đồ tiện ích ' + lv.name;
     $('#amPins').innerHTML = lv.items.map((it, k) => `<button style="left:${(it.at[0] - x0) / (x1 - x0) * 100}%;top:${(it.at[1] - y0) / (y1 - y0) * 100}%" title="${it.name}">${k + 1}</button>`).join('');
     $('#amList').innerHTML = lv.items.map(it => `<li><button><b>${it.name}</b><span>${it.note}</span></button>`
-      + (it.photo ? `<button class="pic" aria-label="Xem ảnh ${it.name}"><img loading="lazy" src="${amPath('am/' + it.photo + '-nho.jpg')}" alt=""></button>` : '') + '</li>').join('');
+      + (it.photo ? `<button class="pic${/^tk-/.test(it.photo) ? ' ref' : ''}" aria-label="Xem ảnh ${it.name}"><img loading="lazy" src="${amPath('am/' + it.photo + '-nho.jpg')}" alt=""></button>` : '') + '</li>').join('');
     $$('#amPins button').forEach((b, k) => b.onclick = e => { e.stopPropagation(); amPick(k, 'list'); });
     $$('#amList button:not(.pic)').forEach((b, k) => b.onclick = () => amPick(k, 'map'));
     $$('#amList li').forEach((li, k) => { const b = li.querySelector('.pic'); if (b) b.onclick = () => amView(lv.items[k].photo, lv.items[k].name); });
@@ -1008,7 +1085,8 @@
   }
   function amView(file, name) {
     $('#viewer img').src = amPath('am/' + file + '.jpg'); $('#viewer img').alt = name;
-    $('#viewer p').textContent = name + ' (ảnh phối cảnh)';
+    $('#viewer p').textContent = name + ' · ' + amKind(file);
+    $('#viewer p').classList.toggle('ref', /^tk-/.test(file));
     $('#viewer').hidden = false;
   }
   // show: cuộn tới phần còn lại (danh sách khi bấm ghim, sơ đồ khi bấm danh sách)
@@ -1016,7 +1094,8 @@
     const box = $('#amCard'), img = box.querySelector('img');
     img.hidden = !it.photo;
     if (it.photo) { img.src = amPath('am/' + it.photo + '.jpg'); img.alt = it.name; img.onclick = () => amView(it.photo, it.name); }
-    box.querySelector('p').innerHTML = it.name + `<small>${it.photo ? 'Ảnh phối cảnh · bấm vào ảnh để phóng to' : 'Chưa có ảnh phối cảnh'}</small>`;
+    box.querySelector('p').innerHTML = it.name + `<small>${it.photo ? amKind(it.photo) + ' · bấm vào ảnh để phóng to' : 'Chưa có ảnh phối cảnh'}</small>`;
+    box.classList.toggle('ref', /^tk-/.test(it.photo || ''));
     box.querySelector('button').onclick = () => { box.hidden = true; };
     box.hidden = false;
   }

@@ -102,6 +102,8 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
 #amList .pic { flex:none; display:block; width:60px; padding:0; overflow:hidden; }
 #amList .pic::before { content:none; }
 #amList .pic img { display:block; width:100%; height:42px; min-height:100%; object-fit:cover; }
+#amList .pic.ref { position:relative; }
+#amList .pic.ref::after { content:'Tham khảo'; position:absolute; left:0; right:0; bottom:0; background:#000b; color:#fff; font-size:9.5px; line-height:14px; text-align:center; }
 #amList button { display:grid; grid-template-columns:26px 1fr; column-gap:8px; width:100%; text-align:left; border:1px solid transparent; border-radius:10px; padding:6px 8px; background:#fff; }
 #amList button::before { content:counter(am); grid-row:span 2; align-self:center; width:24px; height:24px; border-radius:50%; background:var(--brand); color:#fff; font-size:12px; font-weight:700; text-align:center; line-height:24px; }
 #amList button.on { border-color:var(--accent); background:#fdf3e3; }
@@ -165,11 +167,18 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
 #areaPanel .route.on { background:#fff3e2; border-color:#ff7a00; }
 #areaPanel .route small { display:block; font-size:11px; font-weight:400; color:var(--muted); }
 #labels span.route { background:#ff7a00; color:#fff; font-weight:700; font-size:12.5px; }
+.sunkey { display:flex; flex-wrap:wrap; gap:6px 16px; margin:8px 0; font-weight:600; font-size:13px; }
+.sunkey[hidden] { display:none; }
+.sunkey span { display:flex; align-items:center; gap:6px; }
+.sunkey i { width:18px; height:18px; border-radius:5px; background:#f6c14a; }
+.sunkey i.shade { background:#4a619c; }
 #amCard { position:fixed; left:16px; bottom:16px; z-index:5; width:min(440px, 46vw); background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 10px 36px #0007; }
 #amCard.right { left:auto; right:356px; }
 #amCard img { display:block; width:100%; max-height:46vh; object-fit:cover; cursor:zoom-in; }
 #amCard p { margin:0; padding:8px 46px 8px 12px; font-size:14px; font-weight:600; }
 #amCard p small { display:block; font-size:12px; font-weight:400; color:var(--muted); }
+#amCard.ref::before { content:'ẢNH THAM KHẢO'; position:absolute; top:8px; left:8px; padding:2px 9px; border-radius:6px; background:#000c; color:#ffd58a; font-size:12px; font-weight:700; }
+#viewer p.ref { color:#ffd58a; text-align:center; }
 #amCard button { position:absolute; top:6px; right:6px; width:30px; height:30px; border:0; border-radius:50%; background:#000a; color:#fff; font-size:20px; line-height:1; }
 @media (max-width:720px) {
   #floorRail { width:50px; }

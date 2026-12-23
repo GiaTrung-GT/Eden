@@ -5,7 +5,7 @@
   <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Giới thiệu dự án</title>
-<link rel="stylesheet" href="style.css?v=202612231144">
+<link rel="stylesheet" href="style.css?v=202612231156">
 </head>
 <body>
 <header>
@@ -44,6 +44,7 @@
       <div class="row"><label for="month">Tháng</label><select id="month"></select></div>
       <div class="row"><label for="time">Giờ</label><input id="time" type="range" min="300" max="1140" step="5" value="540"><output id="timeOut"></output></div>
       <div class="row"><button id="play" class="ghost">▶ Chạy cả ngày</button></div>
+      <p id="sunKey" class="sunkey"><span><i></i>Đang có nắng</span><span><i class="shade"></i>Trong bóng râm</span></p>
       <p id="sunInfo"></p>
       <p class="note">Ngày 21 của tháng đã chọn. Bóng đổ chỉ tính công trình trong dự án.</p>
     </aside>
@@ -102,7 +103,7 @@
   // Mỗi dự án là một thư mục trong projects/. Mở dự án khác: index.html?p=ten-thu-muc
   (function () {
     const p = (new URLSearchParams(location.search).get('p') || 'picity-eden-park').replace(/[^\w-]/g, '');
-    const v = '?v=202612231144';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
+    const v = '?v=202612231156';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
     for (const f of ['projects/' + p + '/project.js', 'projects/' + p + '/decor.js','projects/' + p + '/plan.js', 'projects/' + p + '/roads.js', 'projects/' + p + '/roadsel.js', 'projects/' + p + '/rail.js', 'projects/' + p + '/location.js', 'projects/' + p + '/lowrise.js', 'projects/' + p + '/amenities.js', 'projects/' + p + '/floors.js', 'projects/' + p + '/site3d.js', 'app.js'])
       document.write('<script src="' + f + v + '"><\/script>');
     window.ASSET = { dir: 'projects/' + p + '/', v: v };          // cho file tải sau (mô hình chi tiết)
