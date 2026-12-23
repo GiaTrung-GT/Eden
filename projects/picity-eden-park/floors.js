@@ -30,7 +30,7 @@
       1: {
         short: 'Shophouse', title: 'Shophouse, sảnh cư dân, chỗ đỗ xe', img: 'fl/1.jpg',
         legend: [[YELLOW, 'Shophouse (ghi trên hình là TMDV)'], [ORANGE, 'Nhà trẻ'], [PINK, 'Sinh hoạt cộng đồng'], [LILAC, 'Kỹ thuật, ban quản lý'], [CREAM, 'Chỗ đỗ ô tô'], ['#e0d7ce', 'Chỗ để xe máy'], ramp, garden, core],
-        items: ['Sảnh căn hộ: tháp P1.1, P2, P3', 'Sảnh officetel: tháp P1.2', 'Sảnh và phòng vận động của nhà trẻ'],
+        items: ['Sảnh căn hộ: tháp P1, P2, P3', 'Sảnh officetel: tháp P1', 'Sảnh và phòng vận động của nhà trẻ'],
         shops: shophouses,
         note: 'Diện tích shophouse trong danh sách theo thiết kế cơ sở (10/2026); số ghi trên hình theo hồ sơ ý tưởng (09/2026), chênh dưới 2 m². Sân vườn và tiện ích ngoài trời xem ở mục Tiện ích.'
       },

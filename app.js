@@ -332,7 +332,7 @@
     gl.uniform1f(loc.lit, 1);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
     draw(meshes.solid);
-    for (const t of meshes.towers) { gl.uniform1f(loc.hot, t.id === hot ? 1 : 0); draw(t); }
+    for (const t of meshes.towers) { gl.uniform1f(loc.hot, t.id === hot || t.id === card ? 1 : 0); draw(t); }
     gl.uniform1f(loc.hot, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     drawMapped(meshes.deck, maps.roof);
@@ -366,7 +366,7 @@
   me.el.onclick = () => goScope('site');
   const towerLabels = P.labels.map(([id, x, y]) => {
     const l = addLabel('button', 'Tháp ' + id, x, y, F.top + 4, d => d < FAR, '', id);
-    l.el.onclick = () => { show('plan'); if (FL && FL.levels[floor]) $('#floor').value = floor = 7; setKind('apt'); zoomTo(id.startsWith('P1') ? 'P1' : id); };
+    l.el.onclick = () => { if (state.tab !== 'home') show('home'); openTower(id); };
     l.el.onmouseenter = () => setHot(id); l.el.onmouseleave = () => setHot(null);
     return l;
   });
@@ -415,8 +415,41 @@
   function setHot(id) {
     if (id === hot) return;
     hot = id;
-    for (const l of labels) if (l.id) l.el.classList.toggle('hot', l.id === id);
+    markTower();
+  }
+  function markTower() {
+    for (const l of labels) if (l.id) l.el.classList.toggle('hot', l.id === hot || l.id === card);
     redraw();
+  }
+
+  /* ---------- Số căn từng tháp ---------- */
+  let card = null;                             // tháp đang mở bảng số liệu
+  const towerOf = t => (P.towerOf || {})[t] || t;
+  // đếm theo dữ liệu căn: tầng điển hình, còn tầng đặc biệt chỉ tính căn có mã ở tầng đó
+  function towerCount(id) {
+    const floors = floorList.filter(f => !(FL && FL.levels[f])), types = {}; let total = 0, office = 0;
+    for (const u of PLAN.units) {
+      if (towerOf(u.t) !== id) continue;
+      const n = floors.filter(f => { const sp = FL && FL.apartment[f]; return !sp || (sp.codes[u.t] || {})[u.n] !== undefined; }).length;
+      const kind = P.types[u.type][0];
+      types[kind] = (types[kind] || 0) + n; total += n;
+      if ((P.officetel || []).includes(u.t)) office += n;
+    }
+    return { total, office, types, floors };
+  }
+  function openTower(id) {
+    card = id;
+    const panel = $('#towerPanel'), c = id && towerCount(id), vn = n => n.toLocaleString('vi-VN');
+    if (c) {
+      panel.innerHTML = `<button class="close" aria-label="Đóng">×</button><h2>Tháp ${id}</h2>`
+        + `<p class="muted">${c.office ? `<b>${vn(c.total)} căn</b>: ${vn(c.total - c.office)} căn hộ, ${vn(c.office)} officetel` : `<b>${vn(c.total)} căn hộ</b>`} · tầng ${c.floors[0]}–${c.floors[c.floors.length - 1]}</p>`
+        + '<ul class="counts">' + Object.keys(COLORS).filter(k => c.types[k]).map(k => `<li><i style="background:${COLORS[k]}"></i>${k}<b>${vn(c.types[k])}</b></li>`).join('') + '</ul>'
+        + `<button class="primary">Xem mặt bằng tháp ${id}</button>`
+        + '<p class="note">Số căn đếm theo mặt bằng hồ sơ thiết kế cơ sở, mang tính tham khảo.</p>';
+      panel.querySelector('.close').onclick = () => openTower(null);
+      panel.querySelector('.primary').onclick = () => { show('plan'); if (FL && FL.levels[floor]) $('#floor').value = floor = 7; setKind('apt'); zoomTo(id); };
+    }
+    panels(view.dist >= FAR); markTower();
   }
   function towerAt(clientX, clientY) {
     const r = canvas.getBoundingClientRect(), cam = camera(r.width / r.height);
@@ -447,7 +480,8 @@
   }
   // Mục Tổng thể: xem dự án thì hiện số liệu, xem khu vực thì hiện đường đi và metro
   function panels(area) {
-    $('#homePanel').hidden = state.tab !== 'home' || (!!LOC && area);
+    $('#homePanel').hidden = state.tab !== 'home' || (!!LOC && area) || (!!card && !area);
+    $('#towerPanel').hidden = state.tab !== 'home' || area || !card;
     $('#areaPanel').hidden = state.tab !== 'home' || !LOC || !area;
   }
   const setDist = d => { view.dist = Math.min(ROADS ? MAX_DIST : 900, Math.max(160, d)); markScope(); };
@@ -473,7 +507,7 @@
   /* xoay, phóng */
   const pts = new Map(); let pinch = 0, travel = 0;
   canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (!pts.size) travel = 0; else travel = 99; pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
-  canvas.onpointerup = e => { pts.delete(e.pointerId); pinch = 0; if (!pts.size && travel < 8) setHot(towerAt(e.clientX, e.clientY)); };
+  canvas.onpointerup = e => { pts.delete(e.pointerId); pinch = 0; if (!pts.size && travel < 8) { const id = towerAt(e.clientX, e.clientY); setHot(id); if (state.tab === 'home' && view.dist < FAR) openTower(id); } };
   canvas.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; };
   canvas.onpointerleave = e => { if (e.pointerType === 'mouse' && !pts.size) setHot(null); };
   canvas.onpointermove = e => {
@@ -813,7 +847,7 @@
 
   /* ---------- Chuyển mục ---------- */
   function show(tab) {
-    state.tab = tab; stop(); setHot(null);
+    state.tab = tab; stop(); card = null; setHot(null); markTower();
     $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     $('#view3d').hidden = tab === 'plan' || tab === 'amen';
     $('#viewAmen').hidden = tab !== 'amen';
@@ -831,5 +865,5 @@
 
   if (gl) { compile(); build(); loadMaps(); addEventListener('resize', redraw); canvas.addEventListener('webglcontextrestored', () => { compile(); build(); loadMaps(); redraw(); }); canvas.addEventListener('webglcontextlost', e => e.preventDefault()); redraw(); }
   else { $('#view3d .hint').textContent = 'Máy không hỗ trợ 3D. Vui lòng xem mục Mặt bằng.'; show('plan'); }
-  window.__app = { state, view, pick, show, pickLot, setKind, amLevel, amPick, towerAt, sunHours, sunAt, units: PLAN.units };   // phục vụ kiểm thử
+  window.__app = { state, view, pick, show, openTower, towerCount, pickLot, setKind, amLevel, amPick, towerAt, sunHours, sunAt, units: PLAN.units };   // phục vụ kiểm thử
 })();
