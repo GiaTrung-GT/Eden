@@ -152,7 +152,31 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
 .shops { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
 .shops button { display:flex; justify-content:space-between; gap:6px; border:1px solid #dde5e2; border-radius:8px; padding:5px 8px; background:#fff; font-size:12.5px; }
 .shops button.on { border-color:var(--accent); background:#fdf3e3; }
+#aptBody { flex:1; min-height:0; display:flex; }
+#aptBody > #planWrap, #aptBody > #lvlWrap { flex:1; min-width:0; }
+#floorRail { width:104px; flex:none; display:flex; flex-direction:column; background:#fff; border-left:1px solid #dde5e2; }
+#floorRail b { padding:8px 4px; text-align:center; font-size:13px; color:var(--brand); }
+#floorList { flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:0 8px 8px; align-content:start; }
+#floorList button { border:1px solid #cbd5d2; background:#fff; border-radius:8px; padding:6px 0; font-size:13.5px; font-weight:600; }
+#floorList button.sp { border-color:var(--accent); color:#8a5718; }
+#floorList button.on { background:var(--brand); border-color:var(--brand); color:#fff; }
+#areaPanel ul.roads { list-style:none; padding:0; }
+#areaPanel .route { display:block; width:100%; text-align:left; border:1px solid #e3e9e6; border-radius:8px; background:#fff; padding:5px 8px; font-size:inherit; font-weight:inherit; }
+#areaPanel .route.on { background:#fff3e2; border-color:#ff7a00; }
+#areaPanel .route small { display:block; font-size:11px; font-weight:400; color:var(--muted); }
+#labels span.route { background:#ff7a00; color:#fff; font-weight:700; font-size:12.5px; }
+#amCard { position:fixed; left:16px; bottom:16px; z-index:5; width:min(440px, 46vw); background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 10px 36px #0007; }
+#amCard.right { left:auto; right:356px; }
+#amCard img { display:block; width:100%; max-height:46vh; object-fit:cover; cursor:zoom-in; }
+#amCard p { margin:0; padding:8px 46px 8px 12px; font-size:14px; font-weight:600; }
+#amCard p small { display:block; font-size:12px; font-weight:400; color:var(--muted); }
+#amCard button { position:absolute; top:6px; right:6px; width:30px; height:30px; border:0; border-radius:50%; background:#000a; color:#fff; font-size:20px; line-height:1; }
 @media (max-width:720px) {
+  #floorRail { width:50px; }
+  #floorRail b { font-size:11px; }
+  #floorList { grid-template-columns:1fr; padding:0 5px 8px; }
+  #amCard { left:8px; right:8px; bottom:8px; width:auto; }
+  #amCard img { max-height:32vh; }
   #planNote { max-width:calc(100% - 20px); font-size:11px; }
   #floor { width:64px; }
   #floor.wide { width:auto; }

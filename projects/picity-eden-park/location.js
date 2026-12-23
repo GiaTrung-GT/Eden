@@ -4,12 +4,12 @@ window.LOCATION = {
   checked: '23/12/2026',
   directions: 'https://www.google.com/maps/dir/?api=1&destination=10.964351,106.733673',
   roads: [
-    { name: 'Đường An Phú 16', text: 'Giáp phía Bắc và Đông, là mặt tiền và lối vào chính. Quy hoạch là đường KV AP01, lộ giới 17 m.' },
-    { name: 'Đại lộ 52 m (quy hoạch)', text: 'Theo quy hoạch chạy cạnh dự án, hiện chưa hình thành. Đoạn kéo dài trên bản đồ chỉ mang tính minh hoạ.' },
-    { name: 'Từ Văn Phước → ĐT 743A', text: 'Khoảng 900 m về phía Đông. ĐT 743A đi hướng Đông Nam gặp Mỹ Phước – Tân Vạn, hướng Tây Bắc gặp Thủ Khoa Huân.' },
-    { name: 'Lê Thị Trung', text: 'Khoảng 600 m về phía Tây Nam, nối đường Thuận An Hòa.' },
-    { name: 'Mỹ Phước – Tân Vạn', text: 'Khoảng 1,2 km về phía Tây Nam. Đi Tân Vạn (hướng Đông Nam) hoặc Mỹ Phước, Bàu Bàng (hướng Tây Bắc).' },
-    { name: 'Đại lộ Bình Dương (QL 13)', text: 'Cách khoảng 3,4 km về phía Tây Nam. Đi trung tâm TP.HCM (hướng Nam) hoặc Thủ Dầu Một (hướng Tây Bắc).' }
+    { name: 'Đường An Phú 16', osm: [363255420, 613270404], text: 'Giáp phía Bắc và Đông, là mặt tiền và lối vào chính. Quy hoạch là đường KV AP01, lộ giới 17 m.' },
+    { name: 'Đại lộ 52 m (quy hoạch)', line: [[-1063, 321], [1296, 393]], text: 'Theo quy hoạch chạy cạnh dự án, hiện chưa hình thành. Đoạn kéo dài trên bản đồ chỉ mang tính minh hoạ.' },
+    { name: 'Từ Văn Phước → ĐT 743A', osm: ['Từ Văn Phước', 'Đường tỉnh 743A'], text: 'Khoảng 900 m về phía Đông. ĐT 743A đi hướng Đông Nam gặp Mỹ Phước – Tân Vạn, hướng Tây Bắc gặp Thủ Khoa Huân.' },
+    { name: 'Lê Thị Trung', osm: ['Đường Lê Thị Trung', 'Lê Thị Trung'], text: 'Khoảng 600 m về phía Tây Nam, nối đường Thuận An Hòa.' },
+    { name: 'Mỹ Phước – Tân Vạn', osm: ['Mỹ Phước - Tân Vạn', 'Đường Mỹ Phước - Tân Vạn'], text: 'Khoảng 1,2 km về phía Tây Nam. Đi Tân Vạn (hướng Đông Nam) hoặc Mỹ Phước, Bàu Bàng (hướng Tây Bắc).' },
+    { name: 'Đại lộ Bình Dương (QL 13)', osm: ['Đại lộ Bình Dương', 'Cầu vượt Quốc lộ 13'], text: 'Cách khoảng 3,4 km về phía Tây Nam. Đi trung tâm TP.HCM (hướng Nam) hoặc Thủ Dầu Một (hướng Tây Bắc).' }
   ],
   metro: [
     {

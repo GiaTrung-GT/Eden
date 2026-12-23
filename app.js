@@ -43,7 +43,7 @@
   const roofs = podium.filter(k => k.z1 === F.podium).map(k => k.p);      // mái khối đế
   const solids = podium.map(k => ({ p: k.p, z0: k.z0, h: k.z1 }))
     .concat(B.towers.map(t => ({ p: t.p, id: t.id, z0: F.podium, h: F.top, tower: true })))
-    .concat(B.houses.map(h => ({ p: houseBox(h), h: 14, house: true })));
+    .concat(B.houses.map(h => ({ p: houseBox(h), h: 14, house: true, id: h.code })));
 
   function triangulate(poly) {                 // ear clipping
     const a = poly.reduce((s, [x, y], i) => { const [u, v] = poly[(i + 1) % poly.length]; return s + x * v - u * y; }, 0);
@@ -171,22 +171,25 @@
   const buffer = data =>{ const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); return { b, n: data.length / 9 }; };
 
   // Tim đường -> dải tam giác; n giữ nửa bề rộng để shader nới ra khi nhìn xa
+  function strip(out, pts, half, color) {
+    const dirs = pts.slice(1).map((b, i) => { const a = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; });
+    const side = pts.map((_, i) => {                       // pháp tuyến tại mỗi đỉnh (nối vát)
+      const a = dirs[Math.max(0, i - 1)], b = dirs[Math.min(dirs.length - 1, i)];
+      let mx = -a[1] - b[1], my = a[0] + b[0]; const L = Math.hypot(mx, my) || 1; mx /= L; my /= L;
+      const k = half / Math.max(0.5, -mx * b[1] + my * b[0]);
+      return [mx * k, my * k, 0];
+    });
+    for (let i = 0; i < dirs.length; i++) {
+      const l0 = side[i], l1 = side[i + 1], r0 = [-l0[0], -l0[1], 0], r1 = [-l1[0], -l1[1], 0];
+      for (const [p, n] of [[pts[i], l0], [pts[i], r0], [pts[i + 1], r1], [pts[i], l0], [pts[i + 1], r1], [pts[i + 1], l1]]) push(out, p, 0, n, color);
+    }
+  }
   function roadMesh(minor) {
     const out = [], white = [1, 1, 1];
     for (const g of ROADS ? ROADS.groups : []) if (!!g.minor === minor) for (const d of g.lines) {
       const pts = []; let x = 0, y = 0;
       for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; pts.push([x, y]); }
-      const dirs = pts.slice(1).map((b, i) => { const a = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; });
-      const side = pts.map((_, i) => {                       // pháp tuyến tại mỗi đỉnh (nối vát)
-        const a = dirs[Math.max(0, i - 1)], b = dirs[Math.min(dirs.length - 1, i)];
-        let mx = -a[1] - b[1], my = a[0] + b[0]; const L = Math.hypot(mx, my) || 1; mx /= L; my /= L;
-        const k = g.w / 2 / Math.max(0.5, -mx * b[1] + my * b[0]);
-        return [mx * k, my * k, 0];
-      });
-      for (let i = 0; i < dirs.length; i++) {
-        const l0 = side[i], l1 = side[i + 1], r0 = [-l0[0], -l0[1], 0], r1 = [-l1[0], -l1[1], 0];
-        for (const [p, n] of [[pts[i], l0], [pts[i], r0], [pts[i + 1], r1], [pts[i], l0], [pts[i + 1], r1], [pts[i + 1], l1]]) push(out, p, 0, n, white);
-      }
+      strip(out, pts, g.w / 2, white);
     }
     return buffer(out);
   }
@@ -215,7 +218,16 @@
     return buffer(out);
   }
 
+  function houseSolid(out, h) {
+    const box = houseBox(h);
+    prism(out, box, 0, 11, '#f1e6d4', '#8f8a84');
+    prism(out, houseBox({ ...h, w: h.w * 0.8, d: h.d * 0.55 }), 11, 14, '#d9c7ab', '#6f6a66');
+    facade(out, box, { z: 3.4, height: 3.4, floors: 2, bay: 4.8 });
+  }
+  const lotMeshes = new Map();            // nhà liền kề đang chỉ/đang chọn, vẽ lại bằng màu xanh
+
   function build() {
+    lotMeshes.clear(); if (route) route.mesh = null;
     const ground = [], plate = [], solid = [], lines = [], roof = [];
     flat(ground, [[-40000, -40000], [40000, -40000], [40000, 40000], [-40000, 40000]], -0.3, '#faf6ec');
     flat(plate, P.site, -0.1, '#e6ebd6');
@@ -246,12 +258,7 @@
         skip: (x, y) => B.towers.some(o => o !== t && inPoly(x, y, o.p)) });
       return { id: t.id, ...buffer(out) };
     });
-    for (const h of B.houses) {
-      const box = houseBox(h);
-      prism(solid, box, 0, 11, '#f1e6d4', '#8f8a84');
-      prism(solid, houseBox({ ...h, w: h.w * 0.8, d: h.d * 0.55 }), 11, 14, '#d9c7ab', '#6f6a66');
-      facade(solid, box, { z: 3.4, height: 3.4, floors: 2, bay: 4.8 });
-    }
+    for (const h of B.houses) houseSolid(solid, h);
     const site = [], deck = [];
     flat(site, P.site, -0.05, '#e6ebd6');
     for (const p of roofs) flat(deck, p, F.podium + 0.12, '#9db985');
@@ -333,6 +340,11 @@
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
     draw(meshes.solid);
     for (const t of meshes.towers) { gl.uniform1f(loc.hot, t.id === hot || t.id === card ? 1 : 0); draw(t); }
+    for (const id of new Set([hot, card])) {
+      const h = id && B.houses.find(o => o.code === id); if (!h) continue;
+      if (!lotMeshes.has(id)) { const out = []; houseSolid(out, h); lotMeshes.set(id, buffer(out)); }
+      gl.uniform1f(loc.hot, 1); draw(lotMeshes.get(id));
+    }
     gl.uniform1f(loc.hot, 0);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     drawMapped(meshes.deck, maps.roof);
@@ -351,6 +363,12 @@
       gl.colorMask(true, true, true, true); gl.stencilFunc(gl.EQUAL, 2, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
       drawData(meshes.shadowRoof, shadowTris(solids.filter(o => o.tower), F.podium + 0.2, s));
       gl.depthMask(true); gl.disable(gl.STENCIL_TEST);
+    }
+    if (route) {                                          // tuyến đang chọn: nổi trên mọi thứ, rộng đều ở mọi mức phóng
+      if (!route.mesh) { const out = []; for (const l of route.lines) strip(out, l, 1, rgb(route.color)); route.mesh = buffer(out); }
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.uniform1f(loc.lit, 0); gl.uniform1f(loc.a, 1); gl.uniform1f(loc.shade, 1);
+      gl.uniform1f(loc.grow, view.dist * 0.0038 * Math.max(1, 1.15 * canvas.clientHeight / canvas.clientWidth));
+      draw(route.mesh); gl.uniform1f(loc.grow, 0); gl.enable(gl.DEPTH_TEST);
     }
     overlay(cam);
   }
@@ -387,7 +405,9 @@
       l.el.style.background = m.color; metroLabels.push(l);
     }
   }
-  const labels = [me, ...towerLabels, ...metroLabels,
+  let route = null;                                   // { key, lines, color, name, mesh }
+  const routeLabel = addLabel('span', '', 0, 0, 1, () => !!route, 'route');
+  const labels = [me, routeLabel, ...towerLabels, ...metroLabels,
     ...own.map(r => addLabel('span', r.name, r.label[0], r.label[1], 1, d => d < FAR, r.planned ? 'planned' : '')),
     ...(ROADS ? ROADS.near.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d < FAR)) : []),
     ...(ROADS ? ROADS.mid.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d >= FAR && d < 10000)) : []),
@@ -402,7 +422,10 @@
       el.style.left = x + 'px'; el.style.top = y + 'px';
       if (el.tagName === 'SPAN') {
         const w = el.offsetWidth / 2, h = el.offsetHeight / 2;
-        if (placed.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < b[3] + h)) { el.hidden = true; continue; }
+        if (placed.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < b[3] + h)) {
+          if (el !== routeLabel.el) { el.hidden = true; continue; }
+          el.style.top = y + 34 + 'px'; placed.push([x, y + 34, w, h]); continue;   // tên tuyến đang chọn luôn hiện
+        }
         placed.push([x, y, w, h]);
       } else placed.push([x, y - el.offsetHeight / 2, el.offsetWidth / 2, el.offsetHeight / 2]);
     }
@@ -437,10 +460,19 @@
     }
     return { total, office, types, floors };
   }
-  function openTower(id) {
+  const lotOf = code => { for (const b of LOW ? LOW.blocks : []) { const lot = b.lots.find(l => l.code === code); if (lot) return { block: b, lot }; } return null; };
+  function openTower(id) {                        // id: mã tháp hoặc mã nhà liền kề
     card = id;
-    const panel = $('#towerPanel'), c = id && towerCount(id), vn = n => n.toLocaleString('vi-VN');
-    if (c) {
+    const panel = $('#towerPanel'), low = id && lotOf(id), c = id && !low && towerCount(id), vn = n => n.toLocaleString('vi-VN');
+    if (low) {
+      const { block, lot } = low, m = LOW.types[lot.type];
+      panel.innerHTML = `<button class="close" aria-label="Đóng">×</button><h2>Căn ${id}</h2><p class="muted">Nhà liền kề dãy ${block.id} · mẫu ${lot.type}</p>`
+        + `<ul class="counts"><li>Diện tích đất<b>${vn(lot.land)} m²</b></li><li>Tổng diện tích sàn<b>${vn(m.gfa)} m²</b></li>`
+        + `<li>Quy mô<b>3 tầng + tum</b></li><li>Phòng ngủ<b>${m.bed}</b></li><li>Mặt tiền hướng<b>${block.front}</b></li></ul>`
+        + '<button class="primary">Xem mặt bằng căn này</button><p class="note">Theo hồ sơ thiết kế cơ sở, mang tính tham khảo.</p>';
+      panel.querySelector('.close').onclick = () => openTower(null);
+      panel.querySelector('.primary').onclick = () => { show('plan'); setKind('low'); pickLot(id); };
+    } else if (c) {
       panel.innerHTML = `<button class="close" aria-label="Đóng">×</button><h2>Tháp ${id}</h2>`
         + `<p class="muted">${c.office ? `<b>${vn(c.total)} căn</b>: ${vn(c.total - c.office)} căn hộ, ${vn(c.office)} officetel` : `<b>${vn(c.total)} căn hộ</b>`} · tầng ${c.floors[0]}–${c.floors[c.floors.length - 1]}</p>`
         + '<ul class="counts">' + Object.keys(COLORS).filter(k => c.types[k]).map(k => `<li><i style="background:${COLORS[k]}"></i>${k}<b>${vn(c.types[k])}</b></li>`).join('') + '</ul>'
@@ -487,13 +519,16 @@
   const setDist = d => { view.dist = Math.min(ROADS ? MAX_DIST : 900, Math.max(160, d)); markScope(); };
   let flying = 0;
   function goScope(name) {
-    const to = name === 'area' ? { dist: 24000, pitch: rad(88), yaw: rad(P.xBearing + 180), tx: 0, ty: 0 } : { dist: 430, pitch: rad(34), yaw: rad(-62), tx: 0, ty: 0 };
+    if (name !== 'area') selectRoute(null);
+    flyTo(name === 'area' ? { dist: 24000, pitch: rad(88), yaw: rad(P.xBearing + 180), tx: 0, ty: 0 } : { dist: 430, pitch: rad(34), yaw: rad(-62), tx: 0, ty: 0 }, name);
+  }
+  function flyTo(to, name) {
     const from = { ...view }, start = performance.now(), turn = ((to.yaw - from.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
     cancelAnimationFrame(flying);
     const step = now => {
       const k = Math.min(1, Math.max(0, (now - start) / 900)), e = k * k * (3 - 2 * k);
       view.dist = from.dist * Math.pow(to.dist / from.dist, e); view.pitch = from.pitch + (to.pitch - from.pitch) * e;
-      view.yaw = from.yaw + turn * e; view.tx = from.tx * (1 - e); view.ty = from.ty * (1 - e);
+      view.yaw = from.yaw + turn * e; view.tx = from.tx + (to.tx - from.tx) * e; view.ty = from.ty + (to.ty - from.ty) * e;
       if (k < 1) flying = requestAnimationFrame(step);
       $$('#scope button').forEach(b => b.classList.toggle('on', b.dataset.scope === name));
       panels(name === 'area');
@@ -504,15 +539,40 @@
   $$('#scope button').forEach(b => b.onclick = () => goScope(b.dataset.scope));
   if (ROADS) $('#scope').hidden = $('#credit').hidden = false;
 
+  function selectRoute(key, lines, color, name) {
+    const off = !key || (route && route.key === key);
+    route = off ? null : { key, lines, color, name, mesh: null };
+    $$('#areaPanel .route').forEach(b => b.classList.toggle('on', !off && b.dataset.key === key));
+    if (!off) {
+      const east = modelDir(90), north = modelDir(0), en = ([x, y]) => [(x - CX) * east[0] + (y - CY) * east[1], (x - CX) * north[0] + (y - CY) * north[1]];
+      // lấy phần tuyến trong vòng 4 km (xa hơn thì nới ra) cùng với dự án để khách định vị
+      const all = lines.flatMap(l => l.slice(1).flatMap((q, i) => Array.from({ length: 21 }, (_, k) => [l[i][0] + (q[0] - l[i][0]) * k / 20, l[i][1] + (q[1] - l[i][1]) * k / 20]))).map(en);
+      const closest = Math.min(...all.map(q => Math.hypot(...q))), reach = Math.max(4000, closest * 1.5);
+      const near = all.filter(q => Math.hypot(...q) < reach);
+      const xs = near.map(q => q[0]).concat(0), ys = near.map(q => q[1]).concat(0);
+      const W = Math.max(...xs) - Math.min(...xs), H = Math.max(...ys) - Math.min(...ys);
+      const ex = (Math.max(...xs) + Math.min(...xs)) / 2, ny = (Math.max(...ys) + Math.min(...ys)) / 2;
+      const aspect = canvas.clientWidth / canvas.clientHeight, mult = Math.max(1, 1.15 / aspect);
+      const freeX = isPhone() ? 0.9 : 0.62, freeY = isPhone() ? 0.42 : 0.8;   // phần màn hình không bị bảng che
+      const dist = Math.max(W / (aspect * freeX), H / freeY) / (2 * Math.tan(rad(16))) / mult;
+      const mid = near.reduce((best, q) => Math.hypot(q[0] - ex, q[1] - ny) < Math.hypot(best[0] - ex, best[1] - ny) ? q : best);
+      routeLabel.el.textContent = name;
+      routeLabel.p = [mid[0] * east[0] + mid[1] * north[0], mid[0] * east[1] + mid[1] * north[1], 1];
+      flyTo({ dist: Math.min(MAX_DIST, Math.max(FAR + 200, dist)), pitch: rad(88), yaw: rad(P.xBearing + 180), tx: ex * east[0] + ny * north[0], ty: ex * east[1] + ny * north[1] }, 'area');
+    }
+    redraw();
+  }
+
   /* xoay, phóng */
   const pts = new Map(); let pinch = 0, travel = 0;
   canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); if (!pts.size) travel = 0; else travel = 99; pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
   canvas.onpointerup = e => { pts.delete(e.pointerId); pinch = 0; if (!pts.size && travel < 8) { const id = towerAt(e.clientX, e.clientY); setHot(id); if (state.tab === 'home' && view.dist < FAR) openTower(id); } };
+  const hover = id => { setHot(id); canvas.style.cursor = id ? 'pointer' : ''; };
   canvas.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; };
   canvas.onpointerleave = e => { if (e.pointerType === 'mouse' && !pts.size) setHot(null); };
   canvas.onpointermove = e => {
     const last = pts.get(e.pointerId);
-    if (!last) { if (e.pointerType === 'mouse') setHot(towerAt(e.clientX, e.clientY)); return; }
+    if (!last) { if (e.pointerType === 'mouse') hover(towerAt(e.clientX, e.clientY)); return; }
     travel += Math.abs(e.clientX - last[0]) + Math.abs(e.clientY - last[1]);
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 1 && view.dist >= FAR && !e.shiftKey) {          // nhìn xa: kéo bản đồ
@@ -616,6 +676,12 @@
   $('#floor').innerHTML = floorList.map(f => `<option value="${f}">${f}${FL && FL.levels[f] ? ' · ' + FL.levels[f].short : ''}</option>`).join('');
   $('#floor').value = floor;
   $('#floor').onchange = e => { floor = +e.target.value; applyFloor(); };
+  $('#floorList').innerHTML = floorList.map(f => `<button data-f="${f}" title="${FL && FL.levels[f] ? FL.levels[f].short : 'Tầng ' + f}"${FL && (FL.levels[f] || FL.apartment[f]) ? ' class="sp"' : ''}>${f}</button>`).join('');
+  $$('#floorList button').forEach(b => b.onclick = () => { $('#floor').value = floor = +b.dataset.f; applyFloor(); });
+  function markFloor() {
+    $$('#floorList button').forEach(b => { const on = +b.dataset.f === floor; b.classList.toggle('on', on); if (on) b.scrollIntoView({ block: 'nearest' }); });
+  }
+  markFloor();
   $('#filters').innerHTML = Object.entries(COLORS).map(([k, c]) => `<button data-f="${k}"><i style="background:${c}"></i>${k}</button>`).join('');
   $$('#filters button').forEach(b => b.onclick = () => {
     filter = filter === b.dataset.f ? null : b.dataset.f;
@@ -641,7 +707,7 @@
       + (!special() && P.unconfirmed.includes(u.t) ? '<p class="warn">Mã căn tạm, đang đối chiếu với bản vẽ.</p>' : '')
       + `<dl><dt>Loại căn</dt><dd>${u.type} · ${bed}</dd><dt>Diện tích thông thủy</dt><dd>${vn(usable)} m²</dd><dt>Diện tích tim tường</dt><dd>${vn(gross)} m²</dd>`
       + `<dt>Hướng mặt thoáng</dt><dd>${[...new Set(u.face.map(f => dirName(P.xBearing - f)))].join(', ')}</dd>`
-      + `<dt>Nắng trực tiếp (21/${state.month + 1})</dt><dd>${spans.length ? spans.map(([a, b]) => hhmm(a) + '–' + hhmm(b)).join('<br>') : 'Không có'}</dd></dl>`
+      + `<dt>Nắng trực tiếp</dt><dd>${spans.length ? spans.map(([a, b]) => hhmm(a) + '–' + hhmm(b)).join('<br>') : 'Không có'}</dd></dl>`
       + `<button class="primary">Xem nắng trên mô hình</button><p class="note">Giờ nắng ước tính, chưa tính công trình ngoài dự án và ban công, lam che.</p>`;
     panel.hidden = false;
     panel.querySelector('.close').onclick = () => pick(null);
@@ -677,6 +743,7 @@
 
   /* ---------- Tầng khối đế (ảnh) và tầng đặc biệt ---------- */
   function applyFloor() {
+    markFloor();
     const level = FL && FL.levels[floor], sp = special();
     $('#planWrap').hidden = !!level; $('#lvlWrap').hidden = !level;
     $('#zooms').hidden = $('#filters').hidden = !!level;
@@ -729,7 +796,7 @@
   function setKind(kind) {
     const low = kind === 'low' && !!LOW;
     $$('#kind button').forEach(b => b.classList.toggle('on', (b.dataset.kind === 'low') === low));
-    $('#planWrap').hidden = low; $('#lowWrap').hidden = !low;
+    $('#aptBody').hidden = low; $('#planWrap').hidden = low; $('#lowWrap').hidden = !low;
     $$('.tools > label, #zooms, #filters').forEach(n => { n.hidden = low; });
     if (low) { $('#lvlWrap').hidden = true; $('#planNote').hidden = true; pickLot(lowSel.code || LOW.blocks[0].lots[0].code); }
     else applyFloor();
@@ -779,8 +846,8 @@
   if (LOC) {
     $('#areaPanel').innerHTML = `<button class="fold" aria-expanded="true">Vị trí và kết nối <i>▾</i></button><div>`
       + `<a class="primary" href="${LOC.directions}" target="_blank" rel="noopener noreferrer">Chỉ đường đến dự án</a>`
-      + `<h3>Đường tiếp giáp và hướng đi</h3><ul>` + LOC.roads.map(r => `<li><b>${r.name}</b>${r.text}</li>`).join('') + '</ul>'
-      + '<h3>Metro dự kiến / quy hoạch</h3>' + LOC.metro.map(m => `<section style="--c:${m.color}"><h4>${m.title}</h4><ul>`
+      + `<h3>Đường tiếp giáp và hướng đi</h3><p class="src">Bấm vào tên đường để xem vị trí trên bản đồ.</p><ul class="roads">` + LOC.roads.map((r, i) => `<li><button class="route" data-key="road${i}"><b>${r.name}</b></button>${r.text}</li>`).join('') + '</ul>'
+      + '<h3>Metro dự kiến / quy hoạch</h3>' + LOC.metro.map((m, i) => `<section style="--c:${m.color}"><h4><button class="route" data-key="metro${i}">${m.title}<small>Bấm để xem tuyến trên bản đồ</small></button></h4><ul>`
         + m.points.map(t => `<li>${t}</li>`).join('') + '</ul><p class="src">Nguồn: '
         + m.sources.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`).join(' · ') + '</p></section>').join('')
       + `<p class="note">${LOC.note} Cập nhật ${LOC.checked}.</p></div>`;
@@ -788,6 +855,11 @@
       const min = $('#areaPanel').classList.toggle('min');
       e.currentTarget.setAttribute('aria-expanded', !min);
     };
+    $$('#areaPanel .route').forEach(btn => btn.onclick = () => {
+      const [, kind, i] = btn.dataset.key.match(/(road|metro)(\d+)/);
+      if (kind === 'road') selectRoute(btn.dataset.key, (window.ROADSEL || [])[i] || [], '#ff7a00', LOC.roads[i].name);
+      else selectRoute(btn.dataset.key, RAIL.lines.filter(l => l.name.includes(LOC.metro[i].osm)).map(l => l.pts), LOC.metro[i].color, LOC.metro[i].label);
+    });
     $('#toArea').hidden = !ROADS;
     $('#toArea').onclick = () => goScope('area');
   }
@@ -798,7 +870,7 @@
   function amLevel(i) {
     const lv = AMEN.levels[i], [x0, y0, x1, y1] = lv.box;
     if (i === amSel.level) return;
-    amSel.level = i; amSel.item = -1;
+    amSel.level = i; amSel.item = -1; $('#amCard').hidden = true;
     $$('#amLevels button').forEach((b, k) => b.classList.toggle('on', k === i));
     const map = $('#amMap'), img = $('#amMap img');
     map.classList.remove('zoom'); map.style.setProperty('--ratio', (x1 - x0) / (y1 - y0));
@@ -819,9 +891,22 @@
     $('#viewer').hidden = false;
   }
   // show: cuộn tới phần còn lại (danh sách khi bấm ghim, sơ đồ khi bấm danh sách)
+  function amPreview(it) {
+    const box = $('#amCard'), img = box.querySelector('img');
+    img.hidden = !it.photo;
+    if (it.photo) { img.src = amPath('am/' + it.photo + '.jpg'); img.alt = it.name; img.onclick = () => amView(it.photo, it.name); }
+    box.querySelector('p').innerHTML = it.name + `<small>${it.photo ? 'Ảnh phối cảnh · bấm vào ảnh để phóng to' : 'Chưa có ảnh phối cảnh'}</small>`;
+    box.querySelector('button').onclick = () => { box.hidden = true; };
+    box.hidden = false;
+  }
   function amPick(k, show) {
-    amSel.item = k;
+    amSel.item = k; amPreview(AMEN.levels[amSel.level].items[k]);
     const pins = $$('#amPins button'), rows = $$('#amList button:not(.pic)');
+    requestAnimationFrame(() => {                        // thẻ ảnh che đúng ghim đang chọn thì chuyển sang góc bên kia
+      const c = $('#amCard'); c.classList.remove('right'); if (c.hidden || isPhone()) return;
+      const a = c.getBoundingClientRect(), b = pins[k].getBoundingClientRect();
+      if (b.right > a.left - 8 && b.left < a.right + 8 && b.bottom > window.innerHeight - 16 - Math.max(a.height, 360)) c.classList.add('right');
+    });
     pins.forEach((b, j) => b.classList.toggle('on', j === k));
     rows.forEach((b, j) => b.classList.toggle('on', j === k));
     if (show === 'list') { if (!isPhone()) rows[k].scrollIntoView({ block: 'nearest' }); return; }
@@ -838,7 +923,7 @@
     $('#amNote').textContent = AMEN.note;
     const viewer = $('#viewer'), close = () => { viewer.hidden = true; };
     viewer.onclick = close;
-    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (viewer.hidden) $('#amCard').hidden = true; else close(); });
   }
   // ảnh chỉ tải khi khách mở mục Tiện ích
   function amOpen() {
@@ -851,7 +936,7 @@
     $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     $('#view3d').hidden = tab === 'plan' || tab === 'amen';
     $('#viewAmen').hidden = tab !== 'amen';
-    $('#viewer').hidden = true;
+    $('#viewer').hidden = true; $('#amCard').hidden = true; selectRoute(null);
     if (tab === 'amen') amOpen();
     $('#viewPlan').hidden = tab !== 'plan';
     panels(view.dist >= FAR);
@@ -865,5 +950,5 @@
 
   if (gl) { compile(); build(); loadMaps(); addEventListener('resize', redraw); canvas.addEventListener('webglcontextrestored', () => { compile(); build(); loadMaps(); redraw(); }); canvas.addEventListener('webglcontextlost', e => e.preventDefault()); redraw(); }
   else { $('#view3d .hint').textContent = 'Máy không hỗ trợ 3D. Vui lòng xem mục Mặt bằng.'; show('plan'); }
-  window.__app = { state, view, pick, show, openTower, towerCount, pickLot, setKind, amLevel, amPick, towerAt, sunHours, sunAt, units: PLAN.units };   // phục vụ kiểm thử
+  window.__app = { state, view, pick, show, selectRoute, openTower, towerCount, pickLot, setKind, amLevel, amPick, towerAt, sunHours, sunAt, units: PLAN.units };   // phục vụ kiểm thử
 })();

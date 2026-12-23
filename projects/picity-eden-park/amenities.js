@@ -36,7 +36,7 @@ window.AMENITIES = {
       { name: 'Điểm hoá vàng', note: '', at: [914, 47] },
       { name: 'Nhà trẻ', note: 'Tầng 1–2, khoảng 2.371,9 m²', at: [529, 233] },
       { name: 'Sinh hoạt cộng đồng', note: 'Tầng 1 và 4, khoảng 1.713,7 m²', at: [529, 839] },
-      { name: 'Thương mại dịch vụ', note: '13 căn tại tầng 1', at: [1353, 570] }
+      { name: 'Thương mại dịch vụ', photo: 'khoide', note: '13 căn tại tầng 1', at: [1353, 570] }
     ] },
     { name: 'Tầng 4 · Trong nhà', image: 'am/plan-4.jpg', box: [0, 0, 1400, 1384], items: [
       { name: 'Khu vui chơi trẻ em', note: 'Khoảng 155 m²', at: [262, 160] },
@@ -67,7 +67,7 @@ window.AMENITIES = {
       { name: 'Vườn đọc sách', note: '', at: [1557, 355] },
       { name: 'Thang bộ xuống tầng 4', note: '', at: [993, 1203] },
       { name: 'Khu thuỷ liệu', note: '', at: [1495, 221] },
-      { name: 'Sân chơi nước', note: '', at: [1091, 468] },
+      { name: 'Sân chơi nước', photo: 'pc-caudibo', note: '', at: [1091, 468] },
       { name: 'Khu làm việc chung trong nhà', note: 'Dãy tháp P1', at: [1538, 586] }
     ] }
   ],

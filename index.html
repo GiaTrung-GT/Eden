@@ -52,10 +52,11 @@
   <section id="viewPlan" hidden>
     <div class="tools">
       <div id="kind" class="chips" hidden><button data-kind="apt" class="on">Căn hộ</button><button data-kind="low">Nhà liền kề</button></div>
-      <label>Tầng <select id="floor"></select></label>
+      <select id="floor" hidden></select>
       <div id="zooms" class="chips"><button data-z="all" class="on">Toàn tầng</button><button data-z="P1">P1</button><button data-z="P2">P2</button><button data-z="P3">P3</button></div>
       <div id="filters" class="chips"></div>
     </div>
+    <div id="aptBody">
     <div id="planWrap">
       <svg id="plan" aria-label="Mặt bằng tầng điển hình"></svg>
       <aside id="unitPanel" class="panel" hidden></aside>
@@ -64,6 +65,8 @@
     <div id="lvlWrap" hidden>
       <div id="lvlBox" title="Bấm để phóng to, thu nhỏ"><div id="lvlMap"><img alt=""><div id="lvlPins"></div></div></div>
       <aside id="lvlSide"></aside>
+    </div>
+    <aside id="floorRail" aria-label="Chọn tầng"><b>Tầng</b><div id="floorList"></div></aside>
     </div>
     <div id="lowWrap" hidden>
       <aside id="lowSide">
@@ -90,6 +93,7 @@
         <p id="amNote" class="note"></p>
       </aside>
     </div>
+    <div id="amCard" hidden><button aria-label="Đóng">×</button><img alt=""><p></p></div>
     <div id="viewer" hidden><button aria-label="Đóng">×</button><img alt=""><p></p></div>
   </section>
 </main>
@@ -98,7 +102,7 @@
   // Mỗi dự án là một thư mục trong projects/. Mở dự án khác: index.html?p=ten-thu-muc
   (function () {
     const p = (new URLSearchParams(location.search).get('p') || 'picity-eden-park').replace(/[^\w-]/g, '');
-    for (const f of ['projects/' + p + '/project.js', 'projects/' + p + '/decor.js','projects/' + p + '/plan.js', 'projects/' + p + '/roads.js', 'projects/' + p + '/rail.js', 'projects/' + p + '/location.js', 'projects/' + p + '/lowrise.js', 'projects/' + p + '/amenities.js', 'projects/' + p + '/floors.js', 'projects/' + p + '/site3d.js', 'app.js'])
+    for (const f of ['projects/' + p + '/project.js', 'projects/' + p + '/decor.js','projects/' + p + '/plan.js', 'projects/' + p + '/roads.js', 'projects/' + p + '/roadsel.js', 'projects/' + p + '/rail.js', 'projects/' + p + '/location.js', 'projects/' + p + '/lowrise.js', 'projects/' + p + '/amenities.js', 'projects/' + p + '/floors.js', 'projects/' + p + '/site3d.js', 'app.js'])
       document.write('<script src="' + f + '"><\/script>');
   })();
 </script>
