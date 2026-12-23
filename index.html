@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Giới thiệu dự án</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b id="pName"></b><span id="pAddr"></span></div>
+  <nav id="tabs">
+    <button data-tab="home" class="on">Tổng thể</button>
+    <button data-tab="plan">Mặt bằng</button>
+    <button data-tab="amen" hidden>Tiện ích</button>
+    <button data-tab="sun">Hướng nắng</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view3d">
+    <canvas id="gl" aria-label="Mô hình 3D dự án"></canvas>
+    <div id="labels"></div>
+    <div id="compass" title="Hướng Bắc"><svg viewBox="-20 -20 40 40" width="46" height="46"><g id="needle"><path d="M0-15 5 3 0 0-5 3Z" fill="#d9542b"/><path d="M0 15 5 3 0 0-5 3Z" fill="#9aa5ad"/><text y="-9" text-anchor="middle">B</text></g></svg></div>
+    <p class="hint">Kéo để xoay · chụm hoặc lăn chuột để phóng</p>
+
+    <div id="scope" class="chips" hidden><button data-scope="site" class="on">Dự án</button><button data-scope="area">Khu vực 10 km</button></div>
+    <p id="credit" hidden><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
+    <aside id="homePanel" class="panel">
+      <h1 id="hName"></h1>
+      <p id="hLegal" class="muted"></p>
+      <div id="facts"></div>
+      <button class="primary" data-go="plan">Xem mặt bằng từng căn</button>
+      <button id="toArea" class="ghost wide" hidden>Vị trí, đường đi và metro dự kiến</button>
+      <p class="note">Số liệu và hình khối theo hồ sơ thiết kế cơ sở, mang tính tham khảo.</p>
+    </aside>
+
+    <aside id="areaPanel" class="panel" hidden></aside>
+
+    <aside id="sunPanel" class="panel" hidden>
+      <div class="row"><label for="month">Tháng</label><select id="month"></select></div>
+      <div class="row"><label for="time">Giờ</label><input id="time" type="range" min="300" max="1140" step="5" value="540"><output id="timeOut"></output></div>
+      <div class="row"><button id="play" class="ghost">▶ Chạy cả ngày</button></div>
+      <p id="sunInfo"></p>
+      <p class="note">Ngày 21 của tháng đã chọn. Bóng đổ chỉ tính công trình trong dự án.</p>
+    </aside>
+  </section>
+
+  <section id="viewPlan" hidden>
+    <div class="tools">
+      <div id="kind" class="chips" hidden><button data-kind="apt" class="on">Căn hộ</button><button data-kind="low">Nhà liền kề</button></div>
+      <label>Tầng <select id="floor"></select></label>
+      <div id="zooms" class="chips"><button data-z="all" class="on">Toàn tầng</button><button data-z="P1">P1</button><button data-z="P2">P2</button><button data-z="P3">P3</button></div>
+      <div id="filters" class="chips"></div>
+    </div>
+    <div id="planWrap">
+      <svg id="plan" aria-label="Mặt bằng tầng điển hình"></svg>
+      <aside id="unitPanel" class="panel" hidden></aside>
+      <p id="planNote" hidden></p>
+    </div>
+    <div id="lvlWrap" hidden>
+      <div id="lvlBox" title="Bấm để phóng to, thu nhỏ"><div id="lvlMap"><img alt=""><div id="lvlPins"></div></div></div>
+      <aside id="lvlSide"></aside>
+    </div>
+    <div id="lowWrap" hidden>
+      <aside id="lowSide">
+        <svg id="lowMap" aria-label="Vị trí các căn liền kề"></svg>
+        <div id="lowLots"></div>
+      </aside>
+      <div id="lowMain">
+        <div id="lowHead"></div>
+        <div id="lowFloors" class="chips"></div>
+        <div id="lowImg" title="Bấm để phóng to, thu nhỏ"><img alt=""></div>
+        <p class="note">Mặt bằng điển hình theo mẫu nhà trong hồ sơ thiết kế cơ sở; diện tích đất theo từng lô, tổng sàn không gồm sân thượng và mái.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="viewAmen" hidden>
+    <div class="tools"><div id="amLevels" class="chips"></div></div>
+    <div id="amWrap">
+      <div id="amBox" title="Bấm để phóng to, thu nhỏ"><div id="amMap"><img alt=""><div id="amPins"></div></div></div>
+      <aside id="amSide">
+        <ol id="amList"></ol>
+        <h3>Ảnh phối cảnh</h3>
+        <div id="amPhotos"></div>
+        <p id="amNote" class="note"></p>
+      </aside>
+    </div>
+    <div id="viewer" hidden><button aria-label="Đóng">×</button><img alt=""><p></p></div>
+  </section>
+</main>
+
+<script>
+  // Mỗi dự án là một thư mục trong projects/. Mở dự án khác: index.html?p=ten-thu-muc
+  (function () {
+    const p = (new URLSearchParams(location.search).get('p') || 'picity-eden-park').replace(/[^\w-]/g, '');
+    for (const f of ['projects/' + p + '/project.js', 'projects/' + p + '/decor.js','projects/' + p + '/plan.js', 'projects/' + p + '/roads.js', 'projects/' + p + '/rail.js', 'projects/' + p + '/location.js', 'projects/' + p + '/lowrise.js', 'projects/' + p + '/amenities.js', 'projects/' + p + '/floors.js', 'projects/' + p + '/site3d.js', 'app.js'])
+      document.write('<script src="' + f + '"><\/script>');
+  })();
+</script>
+</body>
+</html>
