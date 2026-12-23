@@ -148,10 +148,11 @@
     });
   }
   // Chi tiết cảnh quan dựng khối (B.decor): bậc, sàn, cây cọ, dù, dải mặt đứng
-  function decorMesh(out) {
+  function decorMesh(out, simple) {                // simple: chỉ các mục riêng của khối đơn giản
     const ring = (x, y, r, z, k) => Array.from({ length: k }, (_, i) => [x + r * Math.cos(i * 2 * Math.PI / k), y + r * Math.sin(i * 2 * Math.PI / k), z]);
     const tri = (a, b, c, color) => { for (const [x, y, z] of [a, b, c]) push(out, [x, y], z, [0, 0, 1], rgb(color)); };
     for (const d of B.decor || []) {
+      if (!!d.simple !== simple) continue;
       if (d.type === 'slab') prism(out, d.p, d.z0 || 0, d.z1, d.wall, d.top);
       else if (d.type === 'palm') {
         const { x, y, z = 0, h = 6 } = d, top = [x, y, z + h];
@@ -363,7 +364,8 @@
         skip: (x, y) => podium.some(o => o !== k && o.z0 < k.z1 && k.z0 < o.z1 && inPoly(x, y, o.p)) });
     }
     for (const [x, y] of B.columns || []) prism(solid, [[x - .45, y - .45], [x + .45, y - .45], [x + .45, y + .45], [x - .45, y + .45]], 0, 4.6, '#e4ded0', '#e4ded0');
-    decorMesh(solid);
+    decorMesh(solid, true);
+    const decor = []; decorMesh(decor, false);      // bậc khán đài, cọ... vẽ cả khi dùng mô hình SketchUp
     for (const p of B.pools || []) flat(roof, p, F.podium + 0.25, '#4fb3d0');
     const towers = B.towers.map(t => {             // mỗi tháp một khối riêng để tô màu khi chỉ chuột
       const out = [];
@@ -377,7 +379,7 @@
     const site = [], deck = [];
     flat(site, P.site, -0.05, '#e6ebd6');
     for (const p of roofs) flat(deck, p, F.podium + (P.model3d ? 0.3 : 0.12), '#9db985');
-    meshes = { ground: buffer(ground), plate: buffer(plate), site: buffer(site), deck: buffer(deck), solid: buffer(solid), roof: buffer(roof), lines: buffer(lines), towers, major: roadMesh(false), minor: roadMesh(true), rail: railMesh() };
+    meshes = { decor: buffer(decor), ground: buffer(ground), plate: buffer(plate), site: buffer(site), deck: buffer(deck), solid: buffer(solid), roof: buffer(roof), lines: buffer(lines), towers, major: roadMesh(false), minor: roadMesh(true), rail: railMesh() };
     meshes.shadow = gl.createBuffer(); meshes.shadowRoof = gl.createBuffer(); meshes.mark = gl.createBuffer();
     if (window.MODEL3D) showModel(); else loadModel();
   }
@@ -464,6 +466,7 @@
     }
     }
     gl.uniform1f(loc.hot, 0);
+    draw(meshes.decor);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     drawMapped(meshes.deck, maps.roof);
     if (!maps.roof) draw(meshes.roof);                   // không có ảnh nền thì chỉ vẽ hồ bơi
