@@ -170,7 +170,7 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
 .sunkey { display:flex; flex-wrap:wrap; gap:6px 16px; margin:8px 0; font-weight:600; font-size:13px; }
 .sunkey[hidden] { display:none; }
 .sunkey span { display:flex; align-items:center; gap:6px; }
-.sunkey i { width:18px; height:18px; border-radius:5px; background:#f6c14a; }
+.sunkey i { width:18px; height:18px; border-radius:5px; background:#b9a272; }
 .sunkey i.shade { background:#4a619c; }
 #amCard { position:fixed; left:16px; bottom:16px; z-index:5; width:min(440px, 46vw); background:#fff; border-radius:12px; overflow:hidden; box-shadow:0 10px 36px #0007; }
 #amCard.right { left:auto; right:356px; }

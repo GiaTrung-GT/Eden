@@ -77,7 +77,7 @@
     const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     prog = gl.createProgram();
     ['p', 'n', 'c'].forEach((a, i) => gl.bindAttribLocation(prog, i, a));
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n,c;uniform mat4 m;uniform vec3 sun;uniform float lit,hot,shade,grow,unit;uniform vec4 rect;varying vec3 v;varying vec2 uv;varying float f;void main(){uv=vec2((p.x-rect.x)/rect.z,(rect.y-p.y)/rect.w);gl_Position=m*vec4(p*unit+n*grow,1.);float d=max(dot(n,sun),0.);float amb=sun.z>0.?.76:.42;vec3 k=hot>.5?vec3(.25,.55,.98)*dot(c,vec3(.3,.6,.1))*1.08:c;f=lit>.5?amb+.3*d*step(0.,sun.z):shade;v=k*f;}'));
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec3 p,n,c;uniform mat4 m;uniform vec3 sun;uniform float lit,hot,shade,grow,unit;uniform vec4 rect;varying vec3 v;varying vec2 uv;varying float f;void main(){uv=vec2((p.x-rect.x)/rect.z,(rect.y-p.y)/rect.w);gl_Position=m*vec4(p*unit+n*grow,1.);float d=max(dot(n,sun),0.);float amb=sun.z>0.?.76:.42;vec3 k=hot>.5?vec3(.25,.55,.98)*(dot(c,vec3(.3,.6,.1))*.6+.55):c;f=lit>.5?amb+.3*d*step(0.,sun.z):shade;v=k*f;}'));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec3 v;varying vec2 uv;varying float f;uniform float a,tex;uniform sampler2D map;void main(){vec3 k=v;if(tex>.5&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)k=texture2D(map,uv).rgb*f;gl_FragColor=vec4(k,a);}'));
     gl.linkProgram(prog); gl.useProgram(prog);
     loc = { p: gl.getAttribLocation(prog, 'p'), n: gl.getAttribLocation(prog, 'n'), c: gl.getAttribLocation(prog, 'c') };
@@ -108,7 +108,7 @@
       + 'void main(){vec3 k=v;if(tex>.5&&uv.x>=0.&&uv.x<=1.&&uv.y>=0.&&uv.y<=1.)k=texture2D(map,uv).rgb;'
       + 'vec3 N=normalize(nn);if(dot(N,eye-w)<0.)N=-N;float nd=dot(N,sun),L=0.;'          // mặt vẽ ngược trong mô hình: lấy phía đang nhìn thấy
       + 'if(nd>.02){vec3 t=box(w+N*.45+sun*.3);if(t.x<0.||t.x>1.||t.y<0.||t.y>1.)L=1.;else L=open(t.xy+vec2(px,px),t.z)+open(t.xy+vec2(-px,px),t.z)+open(t.xy+vec2(px,-px),t.z)+open(t.xy-vec2(px,px),t.z);}'
-      + 'float g=dot(k,vec3(.3,.6,.1));float land=step(w.z,.2);vec3 warm=mix(k,vec3(1.,.70,.10),mix(.6,.16,land))*(.96+.08*max(nd,0.));vec3 cold=mix(vec3(g),vec3(.17,.29,.62),.62)*.86;'
+      + 'float g=dot(k,vec3(.3,.6,.1));float land=step(w.z,.2);vec3 warm=mix(k,vec3(1.,.70,.10),mix(.15,.04,land))*(.96+.08*max(nd,0.));vec3 cold=mix(vec3(g),vec3(.17,.29,.62),.62)*.86;'
       + 'gl_FragColor=vec4(mix(cold,warm,L),a);}',
       ['m', 'sun', 'lit', 'a', 'hot', 'shade', 'grow', 'unit', 'tex', 'rect', 'eye', 'lu', 'lv', 'ld', 'lo', 'ls', 'px', 'map', 'smap']);
     smap = null; smapKey = '';
