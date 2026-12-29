@@ -1,7 +1,7 @@
 // Bộ hiển thị dùng chung cho mọi dự án: 3D (WebGL thuần), mặt bằng (SVG), mô phỏng nắng.
 (function () {
   const projectId = (new URLSearchParams(location.search).get('p') || 'picity-eden-park').replace(/[^\w-]/g, '');
-  const P = window.PROJECT, PLAN = window.PLAN, ROADS = window.ROADS, LOW = window.LOWRISE, AMEN = window.AMENITIES, LOC = window.LOCATION, RAIL = window.RAIL, FL = window.FLOORPLANS, MAU = window.MAU, F = P.floors;
+  const P = window.PROJECT, PLAN = window.PLAN, ROADS = window.ROADS, LOW = window.LOWRISE, AMEN = window.AMENITIES, LOC = window.LOCATION, RAIL = window.RAIL, FL = window.FLOORPLANS, MAU = window.MAU, WAYS = window.NEARWAYS || {}, F = P.floors;
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
   const [CX, CY] = P.center;
@@ -627,8 +627,9 @@
     }
   }
   let route = null;                                   // { key, lines, color, name, mesh }
-  const routeLabel = addLabel('span', '', 0, 0, 1, () => !!route, 'route');
-  const labels = [me, routeLabel, ...towerLabels, ...metroLabels,
+  const routeLabel = addLabel('span', '', 0, 0, 1, () => !!route && !route.pin, 'route');
+  const poiLabel = addLabel('span', '', 0, 0, 1, () => !!(route && route.pin), 'poi');
+  const labels = [me, routeLabel, poiLabel, ...towerLabels, ...metroLabels,
     ...own.map(r => addLabel('span', r.name, r.label[0], r.label[1], 1, d => d < FAR, r.planned ? 'planned' : '')),
     ...(ROADS ? ROADS.near.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d < FAR)) : []),
     ...(ROADS ? ROADS.mid.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d >= FAR && d < 10000)) : []),
@@ -641,6 +642,11 @@
       el.hidden = !show(view.dist) || v[2] <= 0 || x < 0 || x > cw || y < 0 || y > ch;
       if (el.hidden) continue;
       el.style.left = x + 'px'; el.style.top = y + 'px';
+      if (el === poiLabel.el) {                             // địa điểm đang chọn luôn hiện, tên không tràn mép
+        const b = el.firstElementChild, half = b.offsetWidth / 2 + 6;
+        b.style.transform = `translateX(${Math.max(half - x, 0) + Math.min(cw - half - x, 0)}px)`;
+        continue;
+      }
       if (el.tagName === 'SPAN') {
         const w = el.offsetWidth / 2, h = el.offsetHeight / 2;
         if (placed.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < b[3] + h)) {
@@ -832,23 +838,25 @@
   $$('#scope button').forEach(b => b.onclick = () => goScope(b.dataset.scope));
   if (ROADS) $('#scope').hidden = $('#credit').hidden = false;
 
-  function selectRoute(key, lines, color, name) {
+  function selectRoute(key, lines, color, name, pin) {       // pin: địa điểm cuối đường { at, html }
     const off = !key || (route && route.key === key);
-    route = off ? null : { key, lines, color, name, mesh: null };
+    route = off ? null : { key, lines, color, name, pin, mesh: null };
     $$('#areaPanel .route').forEach(b => b.classList.toggle('on', !off && b.dataset.key === key));
     if (!off) {
       const east = modelDir(90), north = modelDir(0), en = ([x, y]) => [(x - CX) * east[0] + (y - CY) * east[1], (x - CX) * north[0] + (y - CY) * north[1]];
       // lấy phần tuyến trong vòng 4 km (xa hơn thì nới ra) cùng với dự án để khách định vị
       const all = lines.flatMap(l => l.slice(1).flatMap((q, i) => Array.from({ length: 21 }, (_, k) => [l[i][0] + (q[0] - l[i][0]) * k / 20, l[i][1] + (q[1] - l[i][1]) * k / 20]))).map(en);
       const closest = Math.min(...all.map(q => Math.hypot(...q))), reach = Math.max(4000, closest * 1.5);
-      const near = all.filter(q => Math.hypot(...q) < reach);
+      const near = pin ? all : all.filter(q => Math.hypot(...q) < reach);       // đường tới địa điểm: phải thấy trọn
       const xs = near.map(q => q[0]).concat(0), ys = near.map(q => q[1]).concat(0);
       const W = Math.max(...xs) - Math.min(...xs), H = Math.max(...ys) - Math.min(...ys);
       const ex = (Math.max(...xs) + Math.min(...xs)) / 2, ny = (Math.max(...ys) + Math.min(...ys)) / 2;
       const aspect = canvas.clientWidth / canvas.clientHeight, mult = Math.max(1, 1.15 / aspect);
-      const freeX = isPhone() ? 0.9 : 0.62, freeY = isPhone() ? 0.42 : 0.8;   // phần màn hình không bị bảng che
+      // phần màn hình không bị bảng che; đường tới địa điểm chừa thêm chỗ cho ghim, tên và nút ở góc
+      const [freeX, freeY] = isPhone() ? (pin ? [0.68, 0.26] : [0.9, 0.42]) : (pin ? [0.44, 0.68] : [0.62, 0.8]);
       const dist = Math.max(W / (aspect * freeX), H / freeY) / (2 * Math.tan(rad(16))) / mult;
       const mid = near.reduce((best, q) => Math.hypot(q[0] - ex, q[1] - ny) < Math.hypot(best[0] - ex, best[1] - ny) ? q : best);
+      if (pin) { poiLabel.el.innerHTML = pin.html; poiLabel.p = [pin.at[0] - CX, pin.at[1] - CY, 1]; }
       routeLabel.el.textContent = name;
       routeLabel.p = [mid[0] * east[0] + mid[1] * north[0], mid[0] * east[1] + mid[1] * north[1], 1];
       flyTo({ dist: Math.min(MAX_DIST, Math.max(FAR + 200, dist)), pitch: rad(88), yaw: rad(P.xBearing + 180), tx: ex * east[0] + ny * north[0], ty: ex * east[1] + ny * north[1] }, 'area');
@@ -1194,16 +1202,27 @@
   }
 
   /* ---------- Vị trí và kết nối ---------- */
+  // biểu tượng địa điểm (nét trắng trên nền màu theo loại)
+  const ICONS = {
+    school: ['#2563b8', '<path d="M3 21h18M5 21V10l7-4 7 4v11M9.5 21v-5h5v5M12 6V2.5h4.5v3H12"/>'],
+    uni: ['#5b4db2', '<path d="M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.5M22 9v6"/>'],
+    hospital: ['#d23b3b', '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#fff"/>'],
+    market: ['#d9771f', '<path d="M3 10h18l-2 10H5zM8 10l3-6M16 10l-3-6M9 13.5v3M15 13.5v3"/>'],
+    mall: ['#c2417a', '<path d="M5 8h14l1 13H4zM9 10.5V6.5a3 3 0 0 1 6 0v4"/>'],
+    super: ['#0e8a6d', '<path d="M2 4h3l2.5 11h11L21 7H6"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/>']
+  };
+  const icon = kind => `<i class="ico" style="--c:${(ICONS[kind] || ICONS.school)[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${(ICONS[kind] || ICONS.school)[1]}</svg></i>`;
+
   if (LOC) {
     // đổi GPS sang toạ độ mô hình (mét) để tính khoảng cách và đánh dấu trên bản đồ
     const offset = (lat, lon) => [(lon - P.geo.lon) * 111320 * Math.cos(rad(P.geo.lat)), (lat - P.geo.lat) * 110574];
-    const away = (lat, lon) => Math.hypot(...offset(lat, lon)) / 1000;
+    const away = (lat, lon) => (WAYS[lat + ',' + lon] || {}).km || Math.hypot(...offset(lat, lon)) / 1000;   // km theo đường đi
     const spot = (lat, lon) => { const [e, n] = offset(lat, lon), east = modelDir(90), north = modelDir(0); return [P.geo.x + e * east[0] + n * north[0], P.geo.y + e * east[1] + n * north[1]]; };
     $('#areaPanel').innerHTML = `<button class="fold" aria-expanded="true">Vị trí và kết nối <i>▾</i></button><div>`
       + `<a class="primary" href="${LOC.directions}" target="_blank" rel="noopener noreferrer">Chỉ đường đến dự án</a>`
-      + (LOC.near ? '<h3>Quanh dự án</h3><p class="src">Bấm vào tên để xem trên bản đồ. Khoảng cách đường chim bay.</p>'
-        + LOC.near.map(([group, items], g) => `<h5>${group}</h5><ul class="near">` + items.map(([name, lat, lon], k) => [name, away(lat, lon), k]).sort((a, b) => a[1] - b[1])
-          .map(([name, d, k]) => `<li><button class="route" data-key="near${g}_${k}"><span>${name}</span><b>${d.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km</b></button></li>`).join('') + '</ul>').join('') : '')
+      + (LOC.near ? '<h3>Quanh dự án</h3><p class="src">Bấm vào tên để xem đường đi trên bản đồ. Quãng đường xe máy gợi ý từ cổng dự án.</p>'
+        + LOC.near.map(([group, items], g) => `<h5>${group}</h5><ul class="near">` + items.map(([name, lat, lon, kind], k) => [name, away(lat, lon), k, kind]).sort((a, b) => a[1] - b[1])
+          .map(([name, d, k, kind]) => `<li><button class="route" data-key="near${g}_${k}">${icon(kind)}<span>${name}</span><b>${d.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km</b></button></li>`).join('') + '</ul>').join('') : '')
       + (LOC.trips ? '<h3>Đi về trung tâm</h3><table class="trips">' + LOC.trips.map(([to, km, min]) => `<tr><th>${to}</th><td>${km}</td><td>${min}</td></tr>`).join('') + '</table>'
         + '<p class="note">Đường bộ, thời gian ước tính khi đường vắng; giờ cao điểm lâu hơn nhiều.</p>' : '')
       + `<h3>Đường tiếp giáp và hướng đi</h3><p class="src">Bấm vào tên đường để xem vị trí trên bản đồ.</p><ul class="roads">` + LOC.roads.map((r, i) => `<li><button class="route" data-key="road${i}"><b>${r.name}</b></button>${r.text}</li>`).join('') + '</ul>'
@@ -1217,10 +1236,11 @@
     };
     $$('#areaPanel .route').forEach(btn => btn.onclick = () => {
       const near = btn.dataset.key.match(/^near(\d+)_(\d+)$/);
-      if (near) {                                   // điểm: vẽ một vòng tròn quanh vị trí
-        const [name, lat, lon] = LOC.near[near[1]][1][near[2]], [x, y] = spot(lat, lon);
-        const ring = Array.from({ length: 25 }, (_, k) => [x + 110 * Math.cos(k * Math.PI / 12), y + 110 * Math.sin(k * Math.PI / 12)]);
-        return selectRoute(btn.dataset.key, [ring], '#ff7a00', name);
+      if (near) {                                   // địa điểm: đường đi từ cổng dự án, ghim biểu tượng ở cuối đường
+        const [name, lat, lon, kind] = LOC.near[near[1]][1][near[2]], way = WAYS[lat + ',' + lon];
+        const pts = way ? way.pts.map(([a, b]) => spot(a, b)) : [], at = spot(lat, lon);
+        if (pts.length) pts.push(at);                 // nối đoạn cuối từ mặt đường vào đúng địa điểm
+        return selectRoute(btn.dataset.key, pts.length ? [pts] : [[at, at]], '#ff7a00', name, { at, html: `<b>${name}</b>` + icon(kind) });
       }
       const [, kind, i] = btn.dataset.key.match(/(road|metro)(\d+)/);
       if (kind === 'road') selectRoute(btn.dataset.key, (window.ROADSEL || [])[i] || [], '#ff7a00', LOC.roads[i].name);

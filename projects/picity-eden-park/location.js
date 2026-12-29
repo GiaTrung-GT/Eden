@@ -3,23 +3,25 @@
 window.LOCATION = {
   checked: '23/12/2026',
   directions: 'https://www.google.com/maps/dir/?api=1&destination=10.964351,106.733673',
-  // trường, bệnh viện, chợ: toạ độ lấy từ OpenStreetMap (29/12/2026), trang tự tính khoảng cách đường chim bay
+  gate: [10.964829, 106.734923],          // cổng dự án trên đường An Phú 16: điểm bắt đầu các đường đi
+  // trường, bệnh viện, chợ: [tên, vĩ độ, kinh độ, loại biểu tượng], toạ độ lấy từ OpenStreetMap (29/12/2026)
+  // thêm hoặc sửa xong chạy  node tools/duong_di.js  để tính lại đường đi (ways.js)
   near: [
     ['Trường học', [
-      ['THPT Lý Thái Tổ', 10.963216, 106.729012],
-      ['THCS Nguyễn Văn Trỗi', 10.956977, 106.739058],
-      ['Tiểu học An Phú', 10.955905, 106.739083],
-      ['Đại học Kinh tế – Kỹ thuật Bình Dương', 10.956697, 106.711633],
-      ['Cao đẳng nghề Việt Nam – Singapore', 10.948349, 106.708522]
+      ['THPT Lý Thái Tổ', 10.963216, 106.729012, 'school'],
+      ['THCS Nguyễn Văn Trỗi', 10.956977, 106.739058, 'school'],
+      ['Tiểu học An Phú', 10.955905, 106.739083, 'school'],
+      ['Đại học Kinh tế – Kỹ thuật Bình Dương', 10.956697, 106.711633, 'uni'],
+      ['Cao đẳng nghề Việt Nam – Singapore', 10.948349, 106.708522, 'uni']
     ]],
     ['Bệnh viện', [
-      ['Bệnh viện Đa khoa Vạn Phúc 2', 10.979314, 106.739857],
-      ['Bệnh viện Đa khoa An Phú', 10.947515, 106.737167]
+      ['Bệnh viện Đa khoa Vạn Phúc 2', 10.979314, 106.739857, 'hospital'],
+      ['Bệnh viện Đa khoa An Phú', 10.947515, 106.737167, 'hospital']
     ]],
     ['Chợ, mua sắm', [
-      ['Chợ Phú Phong', 10.971624, 106.742113],
-      ['AEON Mall Bình Dương Canary', 10.932342, 106.711704],
-      ['MM Mega Market Bình Dương', 10.963052, 106.687246]
+      ['Chợ Phú Phong', 10.971624, 106.742113, 'market'],
+      ['AEON Mall Bình Dương Canary', 10.932342, 106.711704, 'mall'],
+      ['MM Mega Market Bình Dương', 10.963052, 106.687246, 'super']
     ]]
   ],
   // quãng đường bộ và thời gian theo OSRM (không tính kẹt xe), làm tròn
