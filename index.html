@@ -4,17 +4,27 @@
 <meta charset="utf-8">
   <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b302c">
 <title>Giới thiệu dự án</title>
-<link rel="stylesheet" href="style.css?v=202612291448">
+<link rel="stylesheet" href="style.css?v=202612291458">
 </head>
 <body>
+<svg style="display:none">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 21V5l8-2v18M12 9l8 2v10M3 21h18M7 8h2M7 12h2M7 16h2M15 14h2M15 17h2"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M3.5 10h8V3.5M11.5 20.5V15h9"/></symbol>
+  <symbol id="i-amen" viewBox="0 0 24 24"><path d="M12 21v-9M12 15c-4 0-6.5-2.4-6.5-5.6S8 3 12 3s6.5 3.200 6.5 6.400S16 15 12 15ZM12 12l2.6-2.600M8 21h8"/></symbol>
+  <symbol id="i-mau" viewBox="0 0 24 24"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 12.5a1.800 1.800 0 0 1 3.600 0V14h10.800v-1.500a1.800 1.800 0 0 1 3.600 0V18H3ZM6 18v2M18 18v2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M4.900 19.100l1.800-1.800M17.300 6.700l1.800-1.800"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500a7 7 0 1 0-14 0C5 14.800 12 21 12 21Z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3.500 6v14L9 18l6 2 5.500-2V4L15 6 9 4ZM9 4v14M15 6v14"/></symbol>
+</svg>
 <header>
   <div class="brand"><b id="pName"></b><span id="pAddr"></span></div>
   <nav id="tabs">
-    <button data-tab="home" class="on">Tổng thể</button>
-    <button data-tab="plan">Mặt bằng</button>
-    <button data-tab="amen" hidden>Tiện ích</button>
-    <button data-tab="mau" hidden>Nhà mẫu</button>
+    <button data-tab="home" class="on"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Tổng thể</button>
+    <button data-tab="plan"><svg class="i" aria-hidden="true"><use href="#i-plan"/></svg>Mặt bằng</button>
+    <button data-tab="amen" hidden><svg class="i" aria-hidden="true"><use href="#i-amen"/></svg>Tiện ích</button>
+    <button data-tab="mau" hidden><svg class="i" aria-hidden="true"><use href="#i-mau"/></svg>Nhà mẫu</button>
   </nav>
 </header>
 
@@ -23,19 +33,18 @@
     <canvas id="gl" aria-label="Mô hình 3D dự án"></canvas>
     <svg id="sunPath" aria-hidden="true"></svg>
     <div id="labels"></div>
-    <p id="loading" hidden>Đang tải mô hình 3D…</p>
+    <p id="loading" hidden><span>Đang tải mô hình 3D…</span></p>
     <div id="compass" title="Hướng Bắc"><svg viewBox="-20 -20 40 40" width="46" height="46"><g id="needle"><path d="M0-15 5 3 0 0-5 3Z" fill="#d9542b"/><path d="M0 15 5 3 0 0-5 3Z" fill="#9aa5ad"/><text y="-9" text-anchor="middle">B</text></g></svg></div>
     <p class="hint">Kéo để xoay · chụm hoặc lăn chuột để phóng</p>
 
-    <div id="scope" class="chips" hidden><button data-scope="site" class="on">Dự án</button><button data-scope="sun">☀ Hướng nắng</button><button data-scope="area">Khu vực<span class="lg"> 10 km</span></button></div>
+    <div id="scope" class="chips" hidden><button data-scope="site" class="on"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Dự án</button><button data-scope="sun"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>Hướng nắng</button><button data-scope="area"><svg class="i" aria-hidden="true"><use href="#i-map"/></svg>Khu vực<span class="lg">&nbsp;10 km</span></button></div>
     <p id="credit" hidden><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
     <aside id="homePanel" class="panel">
-      <h1 id="hName"></h1>
-      <p id="hLegal" class="muted"></p>
+      <div id="hero"><img alt=""><div><h1 id="hName"></h1><p id="hLegal"></p></div><button type="button" hidden>Xem phối cảnh</button></div>
       <p id="hIntro"></p>
       <div id="facts"></div>
       <button class="primary" data-go="plan">Xem mặt bằng từng căn</button>
-      <div class="pair"><button class="ghost" data-go="sun">☀ Xem hướng nắng</button><button id="toArea" class="ghost" hidden>Vị trí, trường, bệnh viện, chợ, metro</button></div>
+      <div class="pair"><button class="ghost" data-go="sun"><svg class="i" aria-hidden="true"><use href="#i-sun"/></svg>Xem hướng nắng</button><button id="toArea" class="ghost" hidden><svg class="i" aria-hidden="true"><use href="#i-pin"/></svg>Vị trí và tiện ích quanh</button></div>
       <table id="hTypes"></table>
       <p class="note">Diện tích căn hộ là diện tích thông thủy. Số liệu và hình khối theo hồ sơ thiết kế cơ sở, mang tính tham khảo.</p>
     </aside>
@@ -122,7 +131,7 @@
   // Mỗi dự án là một thư mục trong projects/. Mở dự án khác: index.html?p=ten-thu-muc
   (function () {
     const p = (new URLSearchParams(location.search).get('p') || 'picity-eden-park').replace(/[^\w-]/g, '');
-    const v = '?v=202612291448';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
+    const v = '?v=202612291458';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
     for (const f of ['projects/' + p + '/project.js', 'projects/' + p + '/decor.js','projects/' + p + '/plan.js', 'projects/' + p + '/roads.js', 'projects/' + p + '/roadsel.js', 'projects/' + p + '/rail.js', 'projects/' + p + '/location.js', 'projects/' + p + '/ways.js', 'projects/' + p + '/lowrise.js', 'projects/' + p + '/amenities.js', 'projects/' + p + '/floors.js', 'projects/' + p + '/site3d.js', 'projects/' + p + '/mau.js', 'app.js'])
       document.write('<script src="' + f + v + '"><\/script>');
     window.ASSET = { dir: 'projects/' + p + '/', v: v };          // cho file tải sau (mô hình chi tiết)

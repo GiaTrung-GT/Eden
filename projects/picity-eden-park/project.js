@@ -14,6 +14,7 @@
 
   window.PROJECT = {
     name: 'Picity Eden Park',
+    hero: 'am/tongthe.jpg',      // ảnh phối cảnh lớn ở trang mở đầu
     legalName: 'Khu đô thị mới An Phú',
     address: 'Phường An Phú, TP. Hồ Chí Minh',
     intro: 'Khu đô thị mới gồm 3 tháp căn hộ cao 30 tầng, nhà phố liền kề và shophouse. Tiện ích trải trên nhiều tầng: sân vườn ở tầng 1, khu trong nhà ở tầng 4, hồ bơi ở tầng 5 và có nhà trẻ nội khu.',

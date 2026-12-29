@@ -13,6 +13,12 @@
   $('#hLegal').textContent = 'Tên pháp lý: ' + P.legalName;
   $('#facts').innerHTML = P.facts.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
   $('#hIntro').textContent = P.intro || '';
+  if (P.hero) {                              // ảnh phối cảnh đầu bảng giới thiệu và nền lúc đang tải (khai trong project.js)
+    const src = 'projects/' + projectId + '/' + P.hero;
+    $('#hero img').src = src; $('#hero img').alt = 'Phối cảnh tổng thể ' + P.name; $('#hero button').hidden = false;
+    $('#hero').onclick = () => openViewer(src, $('#hero img').alt, 'Phối cảnh tổng thể · hình minh họa');
+    $('#loading').style.backgroundImage = `linear-gradient(#06211ea6, #06211ea6), url("${src}")`;
+  } else $('#hero').classList.add('plain');
 
   /* ---------- Mặt trời ---------- */
   function sunAt(month, minutes) {
