@@ -27,6 +27,7 @@
     unconfirmed: ['P1.1', 'P1.2'],   // mã căn suy theo bảng thống kê, chờ đối chiếu
     model3d: true,                     // có model3d.js xuất từ SketchUp (tools/mo_hinh)
   floors: { from: 6, to: 30, podium: 17.8, height: 3.3, top: 108.5 },
+    floors3d: { podium: [0, 5.4, 9.1, 12.4, 17.9], step: 3.2 },   // cao độ sàn đo trên mô hình: tầng 1-4 khối đế, từ tầng 5 cách nhau 3,2 m
     types: {
       S: ['Studio', 35.11, 38.38], S1: ['Studio', 34.98, 38.38], A: ['1 phòng ngủ', 39.72, 43.29],
       B: ['2 phòng ngủ', 47.77, 52.62], B1: ['2 phòng ngủ', 48.05, 52.62], C: ['2 phòng ngủ', 56.02, 62.73],
@@ -35,7 +36,7 @@
     },
     typeName: { B1: 'B', D1: 'D', D2: 'D' },     // tên hiển thị gộp; diện tích vẫn lấy theo từng mẫu ở types
     // ảnh mặt bằng minh họa trong mb/, theo tên hiển thị: <tên>.jpg (nhìn từ trên) và <tên>-3d.jpg (phối cảnh)
-    unitPlans: { S: 'of', S1: 'of', B: 'b', C: 'c', D: 'd', E: 'e' },
+    unitPlans: { S: 'of', S1: 'of', A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' },   // 'a' tự dựng: tools/mb_can
     zoom: {                       // khung nhìn mặt bằng: [x, y, rộng, cao] (y đã đảo dấu)
       all: [-236, -300, 182, 122], P1: [-151, -274, 92, 92], P2: [-234, -236, 82, 44], P3: [-234, -296, 82, 44]
     },
