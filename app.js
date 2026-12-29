@@ -654,7 +654,11 @@
           el.style.top = y + 34 + 'px'; placed.push([x, y + 34, w, h]); continue;   // tên tuyến đang chọn luôn hiện
         }
         placed.push([x, y, w, h]);
-      } else placed.push([x, y - el.offsetHeight / 2, el.offsetWidth / 2, el.offsetHeight / 2]);
+      } else {
+        const h = el.offsetHeight, low = Math.max(y, h + 20);       // nhãn nút dựng lên từ điểm neo: sát mép trên thì hạ xuống, khỏi lấn thanh tiêu đề
+        el.style.top = low + 'px';
+        placed.push([x, low - h / 2, el.offsetWidth / 2, h / 2]);
+      }
     }
     placeTag(cam);
     const n = [...modelDir(0), 0];
