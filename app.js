@@ -1045,6 +1045,7 @@
   const letters = bed => [...new Set(Object.keys(P.types).filter(k => P.types[k][0] === bed).map(k => (P.typeName || {})[k] || k))];
   $('#filters').innerHTML = Object.entries(COLORS).map(([k, c]) => `<button data-f="${k}" title="${k}"><i style="background:${c}"></i><span class="lg">${k}</span><span class="sm">${SHORT[k] || k}</span> <b>${letters(k).join(' ')}</b></button>`).join('');
   $$('#filters button').forEach(b => b.onclick = () => {
+    pick(null);                                  // khách chuyển sang xem thứ khác: đóng bảng của căn đang mở
     filter = filter === b.dataset.f ? null : b.dataset.f;
     $$('#filters button').forEach(x => x.classList.toggle('on', x.dataset.f === filter));
     PLAN.units.forEach((u, i) => shapes[i].classList.toggle('dim', !!filter && P.types[u.type][0] !== filter));
@@ -1052,7 +1053,7 @@
 
   function setBox(b) { box = b.slice(); svg.setAttribute('viewBox', box.join(' ')); }
   function zoomTo(z) { beforePick = null; setBox(turnBox(P.zoom[z])); $$('#zooms button').forEach(b => b.classList.toggle('on', b.dataset.z === z)); }
-  $$('#zooms button').forEach(b => b.onclick = () => zoomTo(b.dataset.z));
+  $$('#zooms button').forEach(b => b.onclick = () => { pick(null); zoomTo(b.dataset.z); });     // bấm tháp khác thì đóng bảng căn cũ
   function turnPlan() {
     const on = turnQuery.matches;
     layer.setAttribute('transform', on ? 'rotate(90)' : '');
@@ -1206,7 +1207,7 @@
   }
   if (LOW) {
     $('#kind').hidden = false;
-    $$('#kind button').forEach(b => b.onclick = () => setKind(b.dataset.kind));
+    $$('#kind button').forEach(b => b.onclick = () => { pick(null); setKind(b.dataset.kind); });
     $('#lowFloors').innerHTML = LOW.floors.map(f => `<button>${f}</button>`).join('');
     $$('#lowFloors button').forEach((b, i) => b.onclick = () => { lowSel.floor = i; pickLot(lowSel.code); });
     $('#lowImg').onclick = () => $('#lowImg').classList.toggle('zoom');
