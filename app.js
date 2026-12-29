@@ -912,10 +912,11 @@
       + (plan ? `<figure class="mb">`
         + [['', 'Mặt bằng'], ['-3d', 'Phối cảnh']].map(([v, t]) => `<button><img src="${planSrc(v)}" alt="${t} mẫu căn ${type}"><span>${t}</span></button>`).join('')
         + '<figcaption>Bấm vào ảnh để phóng to. Hình minh họa mẫu căn, căn thực tế có thể lật hoặc xoay theo vị trí.</figcaption></figure>' : '')
-      + `<dl><dt>Loại căn</dt><dd>${type} · ${bed}</dd><dt>Diện tích thông thủy</dt><dd>${vn(usable)} m²</dd><dt>Diện tích tim tường</dt><dd>${vn(gross)} m²</dd>`
+      + `<div class="info"><dl><dt>Loại căn</dt><dd>${type} · ${bed}</dd><dt>Diện tích thông thủy</dt><dd>${vn(usable)} m²</dd><dt>Diện tích tim tường</dt><dd>${vn(gross)} m²</dd>`
       + `<dt>Hướng mặt thoáng</dt><dd>${[...new Set(u.face.map(f => dirName(P.xBearing - f)))].join(', ')}</dd>`
       + `<dt>Nắng trực tiếp</dt><dd>${spans.length ? spans.map(([a, b]) => hhmm(a) + '–' + hhmm(b)).join('<br>') : 'Không có'}</dd></dl>`
-      + `<button class="primary">Xem nắng trên mô hình</button><p class="note">Giờ nắng ước tính, chưa tính công trình ngoài dự án và ban công, lam che.</p>`;
+      + `<button class="primary">Xem nắng trên mô hình</button><p class="note">Giờ nắng ước tính, chưa tính công trình ngoài dự án và ban công, lam che.</p></div>`;
+    panel.classList.toggle('wide', !!plan);
     panel.hidden = false;
     panel.querySelector('.close').onclick = () => pick(null);
     panel.querySelector('.primary').onclick = () => show('sun');
@@ -1145,7 +1146,9 @@
   }
   addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if ($('#viewer').hidden) $('#amCard').hidden = true; else $('#viewer').hidden = true;
+    if (!$('#viewer').hidden) { $('#viewer').hidden = true; return; }
+    $('#amCard').hidden = true;
+    if (state.tab === 'plan') pick(null);
   });
   // ảnh chỉ tải khi khách mở mục Tiện ích
   function amOpen() {

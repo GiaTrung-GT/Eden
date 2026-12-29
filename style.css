@@ -65,7 +65,21 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
 .mb img { width:100%; height:180px; object-fit:contain; }
 .mb span { font-size:12px; font-weight:600; color:var(--brand); }
 .mb figcaption { grid-column:1 / -1; font-size:11px; color:var(--muted); }
-@media (min-width:721px) { #unitPanel { width:370px; } }
+/* máy tính: thông tin căn là thẻ lớn giữa sơ đồ, phần sơ đồ còn lại mờ đi (bấm ra ngoài để đóng) */
+@media (min-width:721px) {
+  #planWrap { overflow:hidden; }
+  #unitPanel { inset:0; margin:auto; height:fit-content; width:min(560px, calc(100% - 32px)); padding:20px 24px; box-shadow:0 20px 60px #0b252245, 0 0 0 100vmax #0b252238; }
+  #unitPanel h2 { font-size:26px; }
+  #unitPanel .close { float:none; position:absolute; top:12px; right:16px; font-size:30px; }
+  .mb img { height:clamp(180px, 38vh, 340px); }
+}
+@media (min-width:1000px) {
+  #unitPanel.wide { display:grid; grid-template-columns:minmax(0, 1fr) 280px; column-gap:24px; align-content:start; width:min(1080px, calc(100% - 48px)); }
+  #unitPanel.wide > h2, #unitPanel.wide > p { grid-column:1 / -1; }
+  #unitPanel.wide .mb { grid-column:1; align-content:start; }
+  #unitPanel.wide .mb img { height:clamp(180px, calc(100vh - 340px), 520px); }   /* màn hình thấp thì ảnh thu lại cho khỏi cuộn */
+  #unitPanel.wide .info { grid-column:2; font-size:15px; }
+}
 @media (max-width:720px) { .mb img { height:120px; } }
 .counts { list-style:none; margin:0 0 12px; padding:0; }
 .counts li { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--bg); }
