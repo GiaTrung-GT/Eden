@@ -5,7 +5,7 @@
   <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Giới thiệu dự án</title>
-<link rel="stylesheet" href="style.css?v=202612291436">
+<link rel="stylesheet" href="style.css?v=202612291448">
 </head>
 <body>
 <header>
@@ -15,19 +15,19 @@
     <button data-tab="plan">Mặt bằng</button>
     <button data-tab="amen" hidden>Tiện ích</button>
     <button data-tab="mau" hidden>Nhà mẫu</button>
-    <button data-tab="sun">Hướng nắng</button>
   </nav>
 </header>
 
 <main>
   <section id="view3d">
     <canvas id="gl" aria-label="Mô hình 3D dự án"></canvas>
+    <svg id="sunPath" aria-hidden="true"></svg>
     <div id="labels"></div>
     <p id="loading" hidden>Đang tải mô hình 3D…</p>
     <div id="compass" title="Hướng Bắc"><svg viewBox="-20 -20 40 40" width="46" height="46"><g id="needle"><path d="M0-15 5 3 0 0-5 3Z" fill="#d9542b"/><path d="M0 15 5 3 0 0-5 3Z" fill="#9aa5ad"/><text y="-9" text-anchor="middle">B</text></g></svg></div>
     <p class="hint">Kéo để xoay · chụm hoặc lăn chuột để phóng</p>
 
-    <div id="scope" class="chips" hidden><button data-scope="site" class="on">Dự án</button><button data-scope="area">Khu vực 10 km</button></div>
+    <div id="scope" class="chips" hidden><button data-scope="site" class="on">Dự án</button><button data-scope="sun">☀ Hướng nắng</button><button data-scope="area">Khu vực<span class="lg"> 10 km</span></button></div>
     <p id="credit" hidden><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></p>
     <aside id="homePanel" class="panel">
       <h1 id="hName"></h1>
@@ -35,7 +35,7 @@
       <p id="hIntro"></p>
       <div id="facts"></div>
       <button class="primary" data-go="plan">Xem mặt bằng từng căn</button>
-      <button id="toArea" class="ghost wide" hidden>Vị trí, trường, bệnh viện, chợ, metro</button>
+      <div class="pair"><button class="ghost" data-go="sun">☀ Xem hướng nắng</button><button id="toArea" class="ghost" hidden>Vị trí, trường, bệnh viện, chợ, metro</button></div>
       <table id="hTypes"></table>
       <p class="note">Diện tích căn hộ là diện tích thông thủy. Số liệu và hình khối theo hồ sơ thiết kế cơ sở, mang tính tham khảo.</p>
     </aside>
@@ -45,11 +45,12 @@
     <aside id="areaPanel" class="panel" hidden></aside>
 
     <aside id="sunPanel" class="panel" hidden>
-      <div class="row"><label for="month">Tháng</label><select id="month"></select></div>
-      <div class="row"><label for="time">Giờ</label><input id="time" type="range" min="300" max="1140" step="5" value="540"><output id="timeOut"></output></div>
-      <div class="row"><button id="play" class="ghost">▶ Chạy cả ngày</button></div>
+      <div class="sunhead"><h2>Hướng nắng</h2><select id="month" aria-label="Chọn tháng"></select><button id="sunClose" class="close" aria-label="Đóng hướng nắng">×</button></div>
+      <p class="sunnow"><output id="timeOut"></output><span id="sunInfo"></span></p>
+      <input id="time" type="range" step="5" value="540" aria-label="Kéo để chọn giờ">
+      <p class="sunends"><span id="sunRise"></span><span id="sunSet"></span></p>
+      <div id="sunQuick" class="chips"><button data-t="420">Sáng 7h</button><button data-t="720">Trưa 12h</button><button data-t="960">Chiều 16h</button><button id="play">▶ Cả ngày</button></div>
       <p id="sunKey" class="sunkey"><span><i></i>Đang có nắng</span><span><i class="shade"></i>Trong bóng râm</span></p>
-      <p id="sunInfo"></p>
       <p class="note">Ngày 21 của tháng đã chọn. Bóng đổ chỉ tính công trình trong dự án.</p>
     </aside>
   </section>
@@ -121,7 +122,7 @@
   // Mỗi dự án là một thư mục trong projects/. Mở dự án khác: index.html?p=ten-thu-muc
   (function () {
     const p = (new URLSearchParams(location.search).get('p') || 'picity-eden-park').replace(/[^\w-]/g, '');
-    const v = '?v=202612291436';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
+    const v = '?v=202612291448';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
     for (const f of ['projects/' + p + '/project.js', 'projects/' + p + '/decor.js','projects/' + p + '/plan.js', 'projects/' + p + '/roads.js', 'projects/' + p + '/roadsel.js', 'projects/' + p + '/rail.js', 'projects/' + p + '/location.js', 'projects/' + p + '/ways.js', 'projects/' + p + '/lowrise.js', 'projects/' + p + '/amenities.js', 'projects/' + p + '/floors.js', 'projects/' + p + '/site3d.js', 'projects/' + p + '/mau.js', 'app.js'])
       document.write('<script src="' + f + v + '"><\/script>');
     window.ASSET = { dir: 'projects/' + p + '/', v: v };          // cho file tải sau (mô hình chi tiết)

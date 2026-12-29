@@ -591,7 +591,7 @@
       gl.uniform1f(loc.grow, view.dist * 0.0038 * Math.max(1, 1.15 * canvas.clientHeight / canvas.clientWidth));
       draw(route.mesh); gl.uniform1f(loc.grow, 0); gl.enable(gl.DEPTH_TEST);
     }
-    overlay(cam);
+    overlay(cam); drawSun(cam);
   }
   const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(render); } };
 
@@ -630,8 +630,8 @@
   const routeLabel = addLabel('span', '', 0, 0, 1, () => !!route && !route.pin, 'route');
   const poiLabel = addLabel('span', '', 0, 0, 1, () => !!(route && route.pin), 'poi');
   const labels = [me, routeLabel, poiLabel, ...towerLabels, ...metroLabels,
-    ...own.map(r => addLabel('span', r.name, r.label[0], r.label[1], 1, d => d < FAR, r.planned ? 'planned' : '')),
-    ...(ROADS ? ROADS.near.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d < FAR)) : []),
+    ...own.map(r => addLabel('span', r.name, r.label[0], r.label[1], 1, d => d < FAR && state.tab !== 'sun', r.planned ? 'planned' : '')),     // xem nắng: ẩn tên đường cho đỡ rối
+    ...(ROADS ? ROADS.near.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d < FAR && state.tab !== 'sun')) : []),
     ...(ROADS ? ROADS.mid.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d >= FAR && d < 10000)) : []),
     ...(ROADS ? ROADS.far.map(r => addLabel('span', r.name, r.x, r.y, 1, d => d >= 10000)) : [])];
   function overlay(cam) {
@@ -825,10 +825,11 @@
   }
 
   /* chuyển giữa nhìn dự án và nhìn khu vực */
+  function markChips(name) { $$('#scope button').forEach(b => b.classList.toggle('on', b.dataset.scope === name)); }
   function markScope() {
     const area = view.dist >= FAR;
     if (!area) [view.tx, view.ty] = focusXY();
-    $$('#scope button').forEach(b => b.classList.toggle('on', (b.dataset.scope === 'area') === area));
+    markChips(area ? 'area' : state.tab === 'sun' ? 'sun' : 'site');
     panels(area);
   }
   // Mục Tổng thể: xem dự án thì hiện số liệu, xem khu vực thì hiện đường đi và metro
@@ -864,8 +865,15 @@
     };
     flying = requestAnimationFrame(step);
   }
-  $$('#scope button').forEach(b => b.onclick = () => goScope(b.dataset.scope));
-  if (ROADS) $('#scope').hidden = $('#credit').hidden = false;
+  // ba cách xem trong mục Tổng thể: dự án, hướng nắng, khu vực
+  $$('#scope button').forEach(b => b.onclick = () => {
+    const name = b.dataset.scope, sun = name === 'sun', was = state.tab === 'sun';
+    if (sun !== was) { show(sun ? 'sun' : 'home'); trail.length = 0; if (sun) trail.push({ tab: 'home', n: 0 }); }
+    if (!sun && !(was && name === 'site')) goScope(name);        // tắt nắng thì giữ nguyên góc đang xem
+  });
+  $('#sunClose').onclick = () => $('#scope button[data-scope=site]').click();
+  $('#scope').hidden = false; $('#scope [data-scope=area]').hidden = !ROADS;
+  if (ROADS) $('#credit').hidden = false;
 
   function selectRoute(key, lines, color, name, pin) {       // pin: địa điểm cuối đường { at, html }
     const off = !key || (route && route.key === key);
@@ -939,28 +947,74 @@
   /* ---------- Bảng nắng ---------- */
   $('#month').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i}">Tháng ${i + 1}</option>`).join('');
   $('#month').value = state.month;
-  function sunText() {
+  let dayCache = null;
+  function sunDay() {                          // giờ mọc, giờ lặn và đường đi của mặt trời trong tháng đang chọn
+    if (dayCache && dayCache.month === state.month) return dayCache;
     let rise, set;
     for (let m = 240; m < 1200; m++) if (sunAt(state.month, m).alt > rad(-0.83)) { rise = rise || m; set = m; }
-    const s = sunAt(state.month, state.minutes), up = s.alt > 0;
-    $('#timeOut').textContent = hhmm(state.minutes);
-    $('#sunKey').hidden = !up;
-    $('#sunInfo').innerHTML = `Mọc <b>${hhmm(rise)}</b> hướng ${dirName(sunAt(state.month, rise).az)} · lặn <b>${hhmm(set)}</b> hướng ${dirName(sunAt(state.month, set).az)}<br>`
-      + (up ? `Lúc ${hhmm(state.minutes)}: nắng từ hướng <b>${dirName(s.az)}</b>, cao ${Math.round(deg(s.alt))}°` : 'Mặt trời chưa mọc hoặc đã lặn');
+    const path = Array.from({ length: 49 }, (_, i) => sunVec(sunAt(state.month, rise + (set - rise) * i / 48)));
+    return dayCache = { month: state.month, rise, set, path, lo: Math.ceil(rise / 5) * 5, hi: Math.floor(set / 5) * 5 };   // thanh giờ chạy từ lúc mọc tới lúc lặn
   }
+  function sunText() {
+    const day = sunDay(), range = $('#time');
+    range.min = day.lo; range.max = day.hi;
+    state.minutes = Math.min(day.hi, Math.max(day.lo, state.minutes)); range.value = state.minutes;
+    const s = sunAt(state.month, state.minutes), side = m => dirName(sunAt(state.month, m).az);
+    $('#timeOut').textContent = hhmm(state.minutes);
+    $('#sunInfo').innerHTML = `Nắng từ hướng <b>${dirName(s.az)}</b>, cao ${Math.max(0, Math.round(deg(s.alt)))}°`;
+    $('#sunRise').innerHTML = `Mọc <b>${hhmm(day.rise)}</b><br>${side(day.rise)}`;
+    $('#sunSet').innerHTML = `Lặn <b>${hhmm(day.set)}</b><br>${side(day.set)}`;
+    $$('#sunQuick [data-t]').forEach(b => b.classList.toggle('on', +b.dataset.t === state.minutes));
+  }
+  const setTime = m => { state.minutes = m; sunText(); redraw(); };
   $('#month').onchange = e => { state.month = +e.target.value; sunText(); redraw(); };
-  $('#time').oninput = e => { state.minutes = +e.target.value; sunText(); redraw(); };
+  $('#time').oninput = e => { stop(); setTime(+e.target.value); };
   let timer = null;
-  const stop = () => { clearInterval(timer); timer = null; $('#play').textContent = '▶ Chạy cả ngày'; };
+  const stop = () => { clearInterval(timer); timer = null; $('#play').textContent = '▶ Cả ngày'; };
+  $$('#sunQuick [data-t]').forEach(b => b.onclick = () => { stop(); setTime(+b.dataset.t); });
   $('#play').onclick = () => {
     if (timer) return stop();
-    if (state.minutes >= 1080) state.minutes = 360;
+    if (state.minutes >= sunDay().hi - 10) state.minutes = sunDay().lo;
     $('#play').textContent = '❚❚ Dừng';
     timer = setInterval(() => {
-      state.minutes += 10; $('#time').value = state.minutes; sunText(); redraw();
-      if (state.minutes >= 1080) stop();
+      setTime(state.minutes + 10);
+      if (state.minutes >= sunDay().hi) stop();
     }, 80);
   };
+
+  /* ---------- Đường đi của mặt trời vẽ trên mô hình ---------- */
+  const sunSvg = $('#sunPath'), SITE_R = Math.max(...P.site.map(([x, y]) => Math.hypot(x - CX, y - CY)));
+  sunSvg.innerHTML = '<path class="ring"/><path class="arc"/><line class="ray"/>'
+    + '<text/><text/><text/><text/><text class="end"/><text class="end"/><g class="sun"><circle class="halo" r="19"/><circle r="10"/></g>';
+  function drawSun(cam) {
+    const on = state.tab === 'sun' && view.dist < FAR && !modelPending();
+    sunSvg.style.display = on ? '' : 'none';
+    if (!on) return;
+    const cw = canvas.clientWidth, ch = canvas.clientHeight, m = cam.m, day = sunDay();
+    const at = q => { const v = [0, 1, 3].map(r => m[r] * q[0] + m[4 + r] * q[1] + m[8 + r] * q[2] + m[12 + r]); return [(v[0] / v[2] + 1) / 2 * cw, (1 - v[1] / v[2]) / 2 * ch, v[2]]; };
+    // vòng và đường đi giữ cỡ gần như không đổi trên màn hình khi phóng to, thu nhỏ
+    const R = Math.min(SITE_R * 1.1, view.dist * (isPhone() ? 0.26 : 0.29));
+    // mặt trời đi vòng phía ngoài công trình (cao thì nhích vào một chút) nên không đè lên tháp
+    const sky = s => { const c = Math.hypot(s[0], s[1]) || 1, r = R * (0.55 + 0.45 * c); return [s[0] / c * r, s[1] / c * r, Math.max(0, s[2]) * R * 0.3]; };
+    const flat = (bearing, r) => { const [x, y] = modelDir(bearing); return [x * r, y * r, 0]; };
+    const seg = (a, b) => a[2] > 1 && b[2] > 1 ? `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}` : '';
+    const ring = Array.from({ length: 65 }, (_, i) => at(flat(i * 360 / 64, R)));
+    const arc = day.path.map(s => at(sky(s))), line = pts => pts.slice(1).map((b, i) => seg(pts[i], b)).join('');
+    const [ringEl, arcEl] = sunSvg.querySelectorAll('path');
+    ringEl.setAttribute('d', line(ring)); arcEl.setAttribute('d', line(arc));
+    const top = isPhone() ? 70 : 62, bottom = isPhone() ? Math.max(top + 40, ch - $('#sunPanel').offsetHeight - 16) : ch - 24;
+    const keep = ([x, y]) => [Math.max(24, Math.min(cw - 24, x)), Math.max(top, Math.min(bottom, y))];      // ra ngoài khung thì nép vào mép
+    const texts = [['Bắc', flat(0, R * 1.14)], ['Đông', flat(90, R * 1.14)], ['Nam', flat(180, R * 1.14)], ['Tây', flat(270, R * 1.14)],
+      ['Mọc ' + hhmm(day.rise), sky(day.path[0])], ['Lặn ' + hhmm(day.set), sky(day.path[48])]];
+    sunSvg.querySelectorAll('text').forEach((el, i) => {
+      const p = at(texts[i][1]), [x, y] = keep(i < 4 ? p : [p[0], p[1] + 24]);      // giờ mọc, lặn ghi dưới đầu đường đi để mặt trời không che
+      el.textContent = texts[i][0]; el.setAttribute('x', x.toFixed(1)); el.setAttribute('y', y.toFixed(1));
+    });
+    const [sx, sy] = keep(at(sky(sunVec(sunAt(state.month, state.minutes))))), [ox, oy] = at([0, 0, 20]);
+    sunSvg.querySelector('.sun').setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)})`);
+    const ray = sunSvg.querySelector('.ray');                      // tia nắng chỉ từ mặt trời về phía dự án
+    for (const [k, v] of [['x1', sx], ['y1', sy], ['x2', sx + (ox - sx) * 0.6], ['y2', sy + (oy - sy) * 0.6]]) ray.setAttribute(k, v.toFixed(1));
+  }
 
   /* nắng chiếu vào một căn: tính cả bóng các khối trong dự án */
   function shaded(x, y, z, s) {
@@ -1518,13 +1572,18 @@
   /* ---------- Chuyển mục ---------- */
   const trail = [];                            // các mục đã đi qua, để nút Back quay lại: { tab, n: số lớp đang mở lúc rời đi, card }
   let returning = false, depth = 0, undoing = false;
+  // xem nắng: xoay cho Bắc ở trên, Đông bên phải như bản đồ; tắt nắng thì trả lại góc nhìn trước đó
+  const SUN_VIEW = { dist: 540, pitch: rad(58), yaw: rad(P.xBearing + 180), tz: 25, tx: 0, ty: 0 };
+  let beforeSun = null;
   function show(tab) {
+    const was = state.tab;
     if (tab !== state.tab && !returning) trail.push({ tab: state.tab, n: layers().length, card });
     if (tab === 'home' && selected !== null) pick(null);     // ra Tổng thể là xem xong căn đó: lần sau vào Mặt bằng thấy mặt bằng, không còn bảng căn cũ
     state.tab = tab; stop(); card = null; level3d = 0; chosen = 0; setHot(null);
     if (focused) { focused = null; cancelAnimationFrame(flying); view.tx = view.ty = 0; view.tz = 25; view.dist = 430; view.pitch = rad(34); }
     markTower();
-    $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'sun' ? 'home' : tab)));   // hướng nắng nằm trong Tổng thể
+    markChips(view.dist >= FAR ? 'area' : tab === 'sun' ? 'sun' : 'site');
     $('#view3d').hidden = tab === 'plan' || tab === 'amen' || tab === 'mau';
     panoFull(false); $('#viewMau').hidden = tab !== 'mau';
     if (tab === 'mau') { mauType(mauWant >= 0 ? mauWant : Math.max(mauSel.type, 0)); mauWant = -1; }
@@ -1532,8 +1591,13 @@
     $('#viewer').hidden = true; $('#amCard').hidden = true; selectRoute(null);
     if (tab === 'amen') amOpen();
     $('#viewPlan').hidden = tab !== 'plan';
-    if (ROADS) $('#scope').hidden = tab === 'sun';          // bóng nắng chỉ có khi nhìn dự án, nên mục nắng không có nút khu vực
-    if (tab === 'sun' && view.dist >= FAR) { cancelAnimationFrame(flying); Object.assign(view, { dist: 430, pitch: rad(34), yaw: rad(-62), tz: 25 }); markScope(); }
+    if (tab === 'sun' && was !== 'sun') {
+      beforeSun = view.dist < FAR ? { ...view } : { dist: 430, pitch: rad(34), yaw: rad(-62), tz: 25, tx: 0, ty: 0 };
+      flyTo(SUN_VIEW, 'sun');
+    } else if (was === 'sun' && tab !== 'sun') {
+      cancelAnimationFrame(flying);
+      if (tab === 'home') flyTo(beforeSun, 'site'); else Object.assign(view, beforeSun);
+    }
     panels(view.dist >= FAR);
     $('#sunPanel').hidden = tab !== 'sun';
     if (tab === 'sun') sunText();
