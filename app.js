@@ -1016,19 +1016,20 @@
     const tour = MAU && plan ? MAU.types.findIndex(t => t.id === plan) : -1;
     panel.innerHTML = `<button class="close" aria-label="Đóng">×</button><h2>Căn ${code(u)}</h2><p class="muted">${P.towerNote[u.t]} · tầng ${floor}</p>`
       + (!special() && P.unconfirmed.includes(u.t) ? '<p class="warn">Mã căn tạm, đang đối chiếu với bản vẽ.</p>' : '')
-      + (tour >= 0 ? '<button class="mauBtn">Xem nhà mẫu 360° và ảnh 3D ›</button>' : '')
+      + (tour >= 0 ? '<button class="primary b360 top">Xem hình 360°</button>' : '')
       + (plan ? `<figure class="mb">`
         + [['', 'Mặt bằng'], ['-3d', 'Phối cảnh']].map(([v, t]) => `<button><img src="${planSrc(v)}" alt="${t} mẫu căn ${type}"><span>${t}</span></button>`).join('')
         + '<figcaption>Bấm vào ảnh để phóng to. Hình minh họa mẫu căn, căn thực tế có thể lật hoặc xoay theo vị trí.</figcaption></figure>' : '')
       + `<div class="info"><dl><dt>Loại căn</dt><dd>${type} · ${bed}</dd><dt>Diện tích thông thủy</dt><dd>${vn(usable)} m²</dd><dt>Diện tích tim tường</dt><dd>${vn(gross)} m²</dd>`
       + `<dt>Hướng mặt thoáng</dt><dd>${[...new Set(u.face.map(f => dirName(P.xBearing - f)))].join(', ')}</dd>`
       + `<dt>Nắng trực tiếp</dt><dd>${spans.length ? spans.map(([a, b]) => hhmm(a) + '–' + hhmm(b)).join('<br>') : 'Không có'}</dd></dl>`
-      + `<button class="primary">Xem nắng trên mô hình</button><p class="note">Giờ nắng ước tính, chưa tính công trình ngoài dự án và ban công, lam che.</p></div>`;
+      + '<p class="note">Giờ nắng ước tính, chưa tính công trình ngoài dự án và ban công, lam che.</p>'
+      + (tour >= 0 ? '<button class="primary b360 side">Xem hình 360°</button>' : '<button class="primary toSun">Xem nắng trên mô hình</button>') + '</div>';   // mẫu chưa có ảnh 360 thì giữ nút nắng
     panel.classList.toggle('wide', !!plan);
     panel.hidden = false;
     panel.querySelector('.close').onclick = () => pick(null);
-    panel.querySelector('.primary').onclick = () => show('sun');
-    if (tour >= 0) panel.querySelector('.mauBtn').onclick = () => { mauWant = tour; show('mau'); };
+    panel.querySelectorAll('.toSun').forEach(b => b.onclick = () => show('sun'));
+    panel.querySelectorAll('.b360').forEach(b => b.onclick = () => { mauWant = tour; mauSel.mode = 'pano'; show('mau'); });
     panel.querySelectorAll('.mb button').forEach(b => b.onclick = () => {
       const img = b.querySelector('img');
       openViewer(img.getAttribute('src'), img.alt, img.alt + ' · hình minh họa, nội thất tham khảo');

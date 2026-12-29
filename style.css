@@ -292,8 +292,10 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
 #viewer .nav { top:50%; right:auto; transform:translateY(-50%); width:46px; height:64px; border-radius:10px; background:#0008; }
 #viewer .nav.prev { left:10px; }
 #viewer .nav.next { right:10px; left:auto; }
-.mauBtn { width:100%; margin-top:10px; border:0; border-radius:10px; padding:11px; background:var(--brand); color:#fff; font-weight:600; }
-#unitPanel.wide > .mauBtn { grid-column:1 / -1; }
+/* nút xem 360 trong bảng thông tin căn: màn rộng nằm ở cột thông tin, màn hẹp đưa lên đầu cho khỏi phải cuộn */
+.b360.top { margin-top:10px; }
+@media (min-width:1000px) { .b360.top { display:none; } }
+@media (max-width:999px) { .b360.side { display:none; } }
 @media (max-width:720px) {
   nav { gap:2px; }
   nav button { flex:1 1 auto; font-size:13px; padding:7px 1px; }
