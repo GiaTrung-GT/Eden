@@ -716,7 +716,27 @@
     const aspect = canvas.clientWidth / canvas.clientHeight, pitch = rad(24), free = isPhone() ? [0.95, 0.44] : [0.6, 0.76];
     const tall = F.top * Math.cos(pitch) + 2 * R * Math.sin(pitch);
     const dist = Math.max(2 * R / (aspect * free[0]), tall / free[1]) / (2 * Math.tan(rad(16))) / Math.max(1, 1.15 / aspect);
-    flyTo({ dist: Math.max(160, Math.min(600, dist)), pitch, yaw: view.yaw, tx, ty, tz: F.top / 2 }, 'site');
+    const to = { dist: Math.max(160, Math.min(600, dist)), pitch, yaw: view.yaw, tx, ty, tz: F.top / 2 };
+    if (isPhone()) fitAbove(t, to);
+    flyTo(to, 'site');
+  }
+  // bảng chiếm 48% phía dưới: đo tháp trên khung hình rồi chỉnh khoảng cách và điểm nhìn cho thấy từ đế tới đỉnh
+  function fitAbove(t, to) {
+    const keep = { ...view }, cw = canvas.clientWidth, ch = canvas.clientHeight, top = 40, bottom = ch * 0.52 - 8;
+    for (let i = 0; i < 6; i++) {
+      Object.assign(view, to);
+      const m = camera(cw / ch).m;
+      const seen = t.p.flatMap(([x, y]) => [0, F.top].map(z => {
+        const q = [x - CX, y - CY, z], v = [0, 1, 3].map(r => m[r] * q[0] + m[4 + r] * q[1] + m[8 + r] * q[2] + m[12 + r]);
+        return [(v[0] / v[2] + 1) / 2 * cw, (1 - v[1] / v[2]) / 2 * ch];
+      }));
+      const xs = seen.map(p => p[0]), ys = seen.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys);
+      const metres = 2 * to.dist * Math.max(1, 1.15 * ch / cw) * Math.tan(rad(16)) / ch / Math.cos(to.pitch);   // mét trên một điểm ảnh
+      to.tz -= ((lo + hi) / 2 - (top + bottom) / 2) * metres;
+      const k = Math.max((hi - lo) / (bottom - top), (Math.max(...xs) - Math.min(...xs)) / (cw * 0.96));
+      to.dist = Math.max(160, Math.min(900, to.dist * Math.sqrt(k)));
+    }
+    Object.assign(view, keep);
   }
 
   /* tô xanh tháp đang chỉ: bắn tia từ mắt nhìn, lấy khối gần nhất */
@@ -813,7 +833,11 @@
     $('#towerPanel').hidden = state.tab !== 'home' || area || !card;
     $('#areaPanel').hidden = state.tab !== 'home' || !LOC || !area;
   }
-  const setDist = d => { view.dist = Math.min(state.tab === 'sun' ? FAR - 1 : ROADS ? MAX_DIST : 900, Math.max(160, d)); markScope(); };
+  const setDist = d => {
+    // đang xem bản đồ và đã kéo đi chỗ khác hoặc đang xem đường đi: phóng gần mấy cũng ở lại bản đồ, không nhảy về dự án
+    const stay = state.tab !== 'sun' && view.dist >= FAR && (route || Math.hypot(view.tx, view.ty) > 300);
+    view.dist = Math.min(state.tab === 'sun' ? FAR - 1 : ROADS ? MAX_DIST : 900, Math.max(stay ? FAR : 160, d)); markScope();
+  };
   let flying = 0;
   function goScope(name) {
     if (name !== 'area') selectRoute(null);

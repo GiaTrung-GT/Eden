@@ -283,7 +283,9 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
   .panel h1 { font-size:18px; }
   .hint { display:none; }
   #credit { bottom:auto; top:4px; left:8px; right:auto; }
-  #scope { flex-direction:row; top:22px; right:70px; }          /* nằm ngang trên cùng: chừa bản đồ cho ghim địa điểm */
+  #scope { top:auto; bottom:calc(48% + 8px); }                 /* ngay trên bảng: không đè tên tháp */
+  #scope:has([data-scope=area].on) { flex-direction:row; top:22px; bottom:auto; right:70px; }   /* xem bản đồ: nằm ngang trên cùng, chừa chỗ cho ghim */
+  #view3d:has(#towerPanel:not([hidden])) #scope { display:none; }          /* đang chọn tầng: khỏi che nút “Xem mặt bằng” */
   .tools { flex-wrap:nowrap; overflow-x:auto; }
   .tools .chips, .tools label { flex:none; flex-wrap:nowrap; }
 }
@@ -342,4 +344,20 @@ select { border:1px solid #cbd5d2; border-radius:8px; padding:5px 8px; backgroun
   #viewPlan .chips button { padding:4px 8px; font-size:12.5px; }
   #viewPlan #filters { flex:1 1 100%; flex-wrap:wrap; }
   #planTip { font-size:12px; }
+}
+
+/* điện thoại dọc: ba nút tầng tiện ích vừa một hàng, không phải vuốt ngang */
+@media (max-width:720px) {
+  #viewAmen .tools { overflow:visible; }
+  #amLevels { flex:1 1 100%; }
+  #amLevels button { flex:1 1 0; min-width:0; white-space:normal; line-height:1.2; padding:6px 4px; font-size:12.5px; }
+}
+/* điện thoại nằm ngang: thu dải ảnh các phòng để còn thấy ảnh 360° */
+@media (max-height:500px) and (orientation:landscape) {
+  #panoRooms { padding:6px 8px 4px; gap:4px; }
+  #panoRooms button { width:66px; border-width:1px; }
+  #panoRooms img { height:30px; }
+  #panoRooms span { padding:1px 3px; font-size:9.5px; }
+  #panoHint { bottom:60px; }
+  #mauNote { display:none; }
 }
