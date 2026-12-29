@@ -3,6 +3,32 @@
 window.LOCATION = {
   checked: '23/12/2026',
   directions: 'https://www.google.com/maps/dir/?api=1&destination=10.964351,106.733673',
+  // trường, bệnh viện, chợ: toạ độ lấy từ OpenStreetMap (29/12/2026), trang tự tính khoảng cách đường chim bay
+  near: [
+    ['Trường học', [
+      ['THPT Lý Thái Tổ', 10.963216, 106.729012],
+      ['THCS Nguyễn Văn Trỗi', 10.956977, 106.739058],
+      ['Tiểu học An Phú', 10.955905, 106.739083],
+      ['Đại học Kinh tế – Kỹ thuật Bình Dương', 10.956697, 106.711633],
+      ['Cao đẳng nghề Việt Nam – Singapore', 10.948349, 106.708522]
+    ]],
+    ['Bệnh viện', [
+      ['Bệnh viện Đa khoa Vạn Phúc 2', 10.979314, 106.739857],
+      ['Bệnh viện Đa khoa An Phú', 10.947515, 106.737167]
+    ]],
+    ['Chợ, mua sắm', [
+      ['Chợ Phú Phong', 10.971624, 106.742113],
+      ['AEON Mall Bình Dương Canary', 10.932342, 106.711704],
+      ['MM Mega Market Bình Dương', 10.963052, 106.687246]
+    ]]
+  ],
+  // quãng đường bộ và thời gian theo OSRM (không tính kẹt xe), làm tròn
+  trips: [
+    ['Trung tâm TP.HCM (chợ Bến Thành)', '25 km', '30 phút'],
+    ['Sân bay Tân Sơn Nhất', '24 km', '25 phút'],
+    ['Thủ Dầu Một', '12,5 km', '15 phút'],
+    ['Ga metro số 1 Suối Tiên', '19 km', '25 phút']
+  ],
   roads: [
     { name: 'Đường An Phú 16', osm: [363255420, 613270404], text: 'Giáp phía Bắc và Đông, là mặt tiền và lối vào chính. Quy hoạch là đường KV AP01, lộ giới 17 m.' },
     { name: 'Đại lộ 52 m (quy hoạch)', line: [[-1063, 321], [1296, 393]], text: 'Theo quy hoạch chạy cạnh dự án, hiện chưa hình thành. Đoạn kéo dài trên bản đồ chỉ mang tính minh hoạ.' },

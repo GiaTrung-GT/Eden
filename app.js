@@ -12,6 +12,7 @@
   $('#pAddr').textContent = P.address;
   $('#hLegal').textContent = 'Tên pháp lý: ' + P.legalName;
   $('#facts').innerHTML = P.facts.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('');
+  $('#hIntro').textContent = P.intro || '';
 
   /* ---------- Mặt trời ---------- */
   function sunAt(month, minutes) {
@@ -806,7 +807,7 @@
     $('#towerPanel').hidden = state.tab !== 'home' || area || !card;
     $('#areaPanel').hidden = state.tab !== 'home' || !LOC || !area;
   }
-  const setDist = d => { view.dist = Math.min(ROADS ? MAX_DIST : 900, Math.max(160, d)); markScope(); };
+  const setDist = d => { view.dist = Math.min(state.tab === 'sun' ? FAR - 1 : ROADS ? MAX_DIST : 900, Math.max(160, d)); markScope(); };
   let flying = 0;
   function goScope(name) {
     if (name !== 'area') selectRoute(null);
@@ -957,8 +958,20 @@
   /* ---------- Mặt bằng ---------- */
   const svg = $('#plan'), NS = 'http://www.w3.org/2000/svg';
   const COLORS = { Studio: '#f6dfae', '1 phòng ngủ': '#cfe3b4', '2 phòng ngủ': '#bfdcea', '2 phòng ngủ +': '#e3c9e4' };
-  let floor = 7, selected = null, filter = null, box = null;
-  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); svg.append(n); return n; };
+  let floor = 7, selected = null, filter = null, box = null, beforePick = null;
+  // điện thoại cầm dọc: xoay mặt bằng 90° để dãy căn dài chạy theo chiều dọc màn hình, ô căn to gần gấp đôi
+  const turnQuery = matchMedia('(max-width:720px) and (orientation:portrait)');
+  const layer = document.createElementNS(NS, 'g'); svg.append(layer);
+  const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); layer.append(n); return n; };
+  const turnBox = ([x, y, w, h]) => turnQuery.matches ? [-(y + h), x, h, w] : [x, y, w, h];
+  function setLabel(n, no, type) {
+    n.textContent = '';
+    if (no === undefined) return;
+    if (!turnQuery.matches) { n.textContent = no + ' · ' + type; return; }
+    for (const [text, cls, dy] of [[no, 'no', -1.2], [type, 'ty', 2.5]]) {       // ô hẹp: số căn một dòng, loại căn một dòng to
+      const t = document.createElementNS(NS, 'tspan'); t.setAttribute('x', n.getAttribute('x')); t.setAttribute('dy', dy); t.setAttribute('class', cls); t.textContent = text; n.append(t);
+    }
+  }
   // tầng đặc biệt (ví dụ tầng 5) có mã căn riêng và một số chỗ không bố trí căn hộ
   const special = () => FL && FL.apartment[floor];
   const unitNo = u => special() ? (special().codes[u.t] || {})[u.n] : String(u.n).padStart(2, '0');
@@ -967,7 +980,7 @@
   const shapes = PLAN.units.map(u => el('polygon', { class: 'u', points: u.poly.map(([x, y]) => x + ',' + -y).join(' '), fill: COLORS[P.types[u.type][0]] }));
   for (const [k, w, c] of [['f', 0.025, '#8b979c'], ['d', 0.035, '#34464d'], ['w', 0.07, '#1d2b30'], ['site', 0.2, '#c0472f']])
     el('path', { d: PLAN.lines[k], stroke: c, 'stroke-width': w, 'stroke-linecap': 'round' });
-  const texts = PLAN.units.map(u => { const n = el('text', { x: u.c[0], y: -u.c[1] }); n.textContent = unitNo(u) + ' · ' + typeName(u); return n; });
+  const texts = PLAN.units.map(u => { const n = el('text', { x: u.c[0], y: -u.c[1] }); setLabel(n, unitNo(u), typeName(u)); return n; });
   const areaGroups = {};          // phủ lên những chỗ không phải căn hộ
   for (const f in FL ? FL.apartment : {}) {
     const g = areaGroups[f] = el('g', { style: 'display:none' });
@@ -990,7 +1003,10 @@
     $$('#floorList button').forEach(b => { const on = +b.dataset.f === floor; b.classList.toggle('on', on); if (on) b.scrollIntoView({ block: 'nearest' }); });
   }
   markFloor();
-  $('#filters').innerHTML = Object.entries(COLORS).map(([k, c]) => `<button data-f="${k}"><i style="background:${c}"></i>${k}</button>`).join('');
+  // chú thích kèm chữ cái mẫu căn ghi trên sơ đồ, để khách biết A, B, C… là loại nào
+  const SHORT = { '1 phòng ngủ': '1PN', '2 phòng ngủ': '2PN', '2 phòng ngủ +': '2PN+' };
+  const letters = bed => [...new Set(Object.keys(P.types).filter(k => P.types[k][0] === bed).map(k => (P.typeName || {})[k] || k))];
+  $('#filters').innerHTML = Object.entries(COLORS).map(([k, c]) => `<button data-f="${k}" title="${k}"><i style="background:${c}"></i><span class="lg">${k}</span><span class="sm">${SHORT[k] || k}</span> <b>${letters(k).join(' ')}</b></button>`).join('');
   $$('#filters button').forEach(b => b.onclick = () => {
     filter = filter === b.dataset.f ? null : b.dataset.f;
     $$('#filters button').forEach(x => x.classList.toggle('on', x.dataset.f === filter));
@@ -998,16 +1014,28 @@
   });
 
   function setBox(b) { box = b.slice(); svg.setAttribute('viewBox', box.join(' ')); }
-  function zoomTo(z) { setBox(P.zoom[z]); $$('#zooms button').forEach(b => b.classList.toggle('on', b.dataset.z === z)); }
+  function zoomTo(z) { beforePick = null; setBox(turnBox(P.zoom[z])); $$('#zooms button').forEach(b => b.classList.toggle('on', b.dataset.z === z)); }
   $$('#zooms button').forEach(b => b.onclick = () => zoomTo(b.dataset.z));
+  function turnPlan() {
+    const on = turnQuery.matches;
+    layer.setAttribute('transform', on ? 'rotate(90)' : '');
+    layer.querySelectorAll('text').forEach(t => on ? t.setAttribute('transform', `rotate(-90 ${t.getAttribute('x')} ${t.getAttribute('y')})`) : t.removeAttribute('transform'));
+  }
+  turnPlan();
   zoomTo(isPhone() ? 'P3' : 'all');
+  turnQuery.addEventListener('change', () => { turnPlan(); zoomTo(isPhone() ? 'P3' : 'all'); applyFloor(); });   // khi xoay điện thoại
 
   function pick(i) {
     if (selected !== null) shapes[selected].classList.remove('sel');
     selected = i;
     const panel = $('#unitPanel');
-    if (i === null) { panel.hidden = true; return; }
+    if (i === null) { panel.hidden = true; if (beforePick) { setBox(beforePick); beforePick = null; } return; }
     const u = PLAN.units[i], [bed, usable, gross] = P.types[u.type];
+    if (isPhone()) {                        // bảng thông tin chiếm nửa dưới màn hình: phóng tới căn đang chọn
+      beforePick = beforePick || box.slice();
+      const [cx, cy] = turnQuery.matches ? [u.c[1], u.c[0]] : [u.c[0], -u.c[1]];
+      setBox([cx - 20, cy - 18, 40, 36]);
+    }
     shapes[i].classList.add('sel');
     const spans = sunHours(u, floor);
     const vn = n => n.toLocaleString('vi-VN');
@@ -1069,7 +1097,7 @@
     markFloor();
     const level = FL && FL.levels[floor], sp = special();
     $('#planWrap').hidden = !!level; $('#lvlWrap').hidden = !level;
-    $('#zooms').hidden = $('#filters').hidden = !!level;
+    $('#zooms').hidden = $('#filters').hidden = $('#planTip').hidden = !!level;
     $('#floor').classList.toggle('wide', !!level);      // điện thoại: ô chọn tầng gọn để còn chỗ cho nút P1, P2, P3
     for (const f in areaGroups) areaGroups[f].style.display = +f === floor ? '' : 'none';
     $('#planNote').hidden = !sp; $('#planNote').textContent = sp ? sp.note : '';
@@ -1077,7 +1105,7 @@
     PLAN.units.forEach((u, i) => {
       const no = unitNo(u);
       shapes[i].style.display = no === undefined ? 'none' : '';
-      texts[i].textContent = no === undefined ? '' : no + ' · ' + typeName(u);
+      setLabel(texts[i], no, typeName(u));
     });
     if (selected !== null) pick(unitNo(PLAN.units[selected]) === undefined ? null : selected);
   }
@@ -1120,7 +1148,7 @@
     const low = kind === 'low' && !!LOW;
     $$('#kind button').forEach(b => b.classList.toggle('on', (b.dataset.kind === 'low') === low));
     $('#aptBody').hidden = low; $('#planWrap').hidden = low; $('#lowWrap').hidden = !low;
-    $$('.tools > label, #zooms, #filters').forEach(n => { n.hidden = low; });
+    $$('.tools > label, #zooms, #filters, #planTip').forEach(n => { n.hidden = low; });
     if (low) { $('#lvlWrap').hidden = true; $('#planNote').hidden = true; pickLot(lowSel.code || LOW.blocks[0].lots[0].code); }
     else applyFloor();
   }
@@ -1167,8 +1195,17 @@
 
   /* ---------- Vị trí và kết nối ---------- */
   if (LOC) {
+    // đổi GPS sang toạ độ mô hình (mét) để tính khoảng cách và đánh dấu trên bản đồ
+    const offset = (lat, lon) => [(lon - P.geo.lon) * 111320 * Math.cos(rad(P.geo.lat)), (lat - P.geo.lat) * 110574];
+    const away = (lat, lon) => Math.hypot(...offset(lat, lon)) / 1000;
+    const spot = (lat, lon) => { const [e, n] = offset(lat, lon), east = modelDir(90), north = modelDir(0); return [P.geo.x + e * east[0] + n * north[0], P.geo.y + e * east[1] + n * north[1]]; };
     $('#areaPanel').innerHTML = `<button class="fold" aria-expanded="true">Vị trí và kết nối <i>▾</i></button><div>`
       + `<a class="primary" href="${LOC.directions}" target="_blank" rel="noopener noreferrer">Chỉ đường đến dự án</a>`
+      + (LOC.near ? '<h3>Quanh dự án</h3><p class="src">Bấm vào tên để xem trên bản đồ. Khoảng cách đường chim bay.</p>'
+        + LOC.near.map(([group, items], g) => `<h5>${group}</h5><ul class="near">` + items.map(([name, lat, lon], k) => [name, away(lat, lon), k]).sort((a, b) => a[1] - b[1])
+          .map(([name, d, k]) => `<li><button class="route" data-key="near${g}_${k}"><span>${name}</span><b>${d.toLocaleString('vi-VN', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km</b></button></li>`).join('') + '</ul>').join('') : '')
+      + (LOC.trips ? '<h3>Đi về trung tâm</h3><table class="trips">' + LOC.trips.map(([to, km, min]) => `<tr><th>${to}</th><td>${km}</td><td>${min}</td></tr>`).join('') + '</table>'
+        + '<p class="note">Đường bộ, thời gian ước tính khi đường vắng; giờ cao điểm lâu hơn nhiều.</p>' : '')
       + `<h3>Đường tiếp giáp và hướng đi</h3><p class="src">Bấm vào tên đường để xem vị trí trên bản đồ.</p><ul class="roads">` + LOC.roads.map((r, i) => `<li><button class="route" data-key="road${i}"><b>${r.name}</b></button>${r.text}</li>`).join('') + '</ul>'
       + '<h3>Metro dự kiến / quy hoạch</h3>' + LOC.metro.map((m, i) => `<section style="--c:${m.color}"><h4><button class="route" data-key="metro${i}">${m.title}<small>Bấm để xem tuyến trên bản đồ</small></button></h4><ul>`
         + m.points.map(t => `<li>${t}</li>`).join('') + '</ul><p class="src">Nguồn: '
@@ -1179,6 +1216,12 @@
       e.currentTarget.setAttribute('aria-expanded', !min);
     };
     $$('#areaPanel .route').forEach(btn => btn.onclick = () => {
+      const near = btn.dataset.key.match(/^near(\d+)_(\d+)$/);
+      if (near) {                                   // điểm: vẽ một vòng tròn quanh vị trí
+        const [name, lat, lon] = LOC.near[near[1]][1][near[2]], [x, y] = spot(lat, lon);
+        const ring = Array.from({ length: 25 }, (_, k) => [x + 110 * Math.cos(k * Math.PI / 12), y + 110 * Math.sin(k * Math.PI / 12)]);
+        return selectRoute(btn.dataset.key, [ring], '#ff7a00', name);
+      }
       const [, kind, i] = btn.dataset.key.match(/(road|metro)(\d+)/);
       if (kind === 'road') selectRoute(btn.dataset.key, (window.ROADSEL || [])[i] || [], '#ff7a00', LOC.roads[i].name);
       else selectRoute(btn.dataset.key, RAIL.lines.filter(l => l.name.includes(LOC.metro[i].osm)).map(l => l.pts), LOC.metro[i].color, LOC.metro[i].label);
@@ -1401,6 +1444,27 @@
     $$('#mauMode button').forEach(b => b.onclick = () => { mauSel.mode = b.dataset.mode; mauShow(); });
   }
 
+  /* ---------- Bảng loại sản phẩm ở mục Tổng thể ---------- */
+  {
+    const vn = n => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+    const range = a => { const lo = vn(Math.min(...a)), hi = vn(Math.max(...a)); return (lo === hi ? lo : lo + ' – ' + hi) + ' m²'; };
+    const counts = P.labels.map(([id]) => towerCount(id));
+    const office = counts.reduce((s, c) => s + c.office, 0);
+    const rows = Object.keys(COLORS).map(kind => {
+      const n = counts.reduce((s, c) => s + (c.types[kind] || 0), 0);
+      const areas = Object.values(P.types).filter(t => t[0] === kind).map(t => t[1]);
+      return n ? [COLORS[kind], kind === 'Studio' && n === office ? 'Officetel (studio)' : kind, n, range(areas)] : null;
+    }).filter(Boolean);
+    if (LOW) {
+      const lots = LOW.blocks.flatMap(b => b.lots);
+      rows.push(['', 'Nhà liền kề', lots.length, 'đất ' + range(lots.map(l => l.land))]);
+    }
+    const shops = Object.values(FL ? FL.levels : {}).flatMap(l => l.shops || []);
+    if (shops.length) rows.push(['', 'Shophouse', shops.length, range(shops.map(s => s[1]))]);
+    $('#hTypes').innerHTML = '<caption>Loại căn và diện tích</caption><tbody>'
+      + rows.map(([c, name, n, area]) => `<tr><th><i style="background:${c || 'transparent'}"></i>${name}</th><td>${n.toLocaleString('vi-VN')} căn</td><td>${area}</td></tr>`).join('') + '</tbody>';
+  }
+
   /* ---------- Chuyển mục ---------- */
   function show(tab) {
     state.tab = tab; stop(); card = null; level3d = 0; chosen = 0; setHot(null);
@@ -1414,6 +1478,8 @@
     $('#viewer').hidden = true; $('#amCard').hidden = true; selectRoute(null);
     if (tab === 'amen') amOpen();
     $('#viewPlan').hidden = tab !== 'plan';
+    if (ROADS) $('#scope').hidden = tab === 'sun';          // bóng nắng chỉ có khi nhìn dự án, nên mục nắng không có nút khu vực
+    if (tab === 'sun' && view.dist >= FAR) { cancelAnimationFrame(flying); Object.assign(view, { dist: 430, pitch: rad(34), yaw: rad(-62), tz: 25 }); markScope(); }
     panels(view.dist >= FAR);
     $('#sunPanel').hidden = tab !== 'sun';
     if (tab === 'sun') sunText();

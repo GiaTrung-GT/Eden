@@ -16,6 +16,7 @@
     name: 'Picity Eden Park',
     legalName: 'Khu đô thị mới An Phú',
     address: 'Phường An Phú, TP. Hồ Chí Minh',
+    intro: 'Khu đô thị mới gồm 3 tháp căn hộ cao 30 tầng, nhà phố liền kề và shophouse. Tiện ích trải trên nhiều tầng: sân vườn ở tầng 1, khu trong nhà ở tầng 4, hồ bơi ở tầng 5 và có nhà trẻ nội khu.',
     lat: 10.964351, lon: 106.733673, timezone: 7,
     geo: { x: -150, y: 235, lat: 10.964351, lon: 106.733673 },   // điểm (x, y) của mô hình ứng với GPS này
     xBearing: 43.6,              // phương vị (độ, tính từ Bắc) của trục X mô hình

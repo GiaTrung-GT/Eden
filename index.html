@@ -5,7 +5,7 @@
   <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Giới thiệu dự án</title>
-<link rel="stylesheet" href="style.css?v=202612291024">
+<link rel="stylesheet" href="style.css?v=202612291054">
 </head>
 <body>
 <header>
@@ -32,10 +32,12 @@
     <aside id="homePanel" class="panel">
       <h1 id="hName"></h1>
       <p id="hLegal" class="muted"></p>
+      <p id="hIntro"></p>
       <div id="facts"></div>
       <button class="primary" data-go="plan">Xem mặt bằng từng căn</button>
-      <button id="toArea" class="ghost wide" hidden>Vị trí, đường đi và metro dự kiến</button>
-      <p class="note">Số liệu và hình khối theo hồ sơ thiết kế cơ sở, mang tính tham khảo.</p>
+      <button id="toArea" class="ghost wide" hidden>Vị trí, trường, bệnh viện, chợ, metro</button>
+      <table id="hTypes"></table>
+      <p class="note">Diện tích căn hộ là diện tích thông thủy. Số liệu và hình khối theo hồ sơ thiết kế cơ sở, mang tính tham khảo.</p>
     </aside>
 
     <aside id="towerPanel" class="panel" hidden></aside>
@@ -54,10 +56,11 @@
 
   <section id="viewPlan" hidden>
     <div class="tools">
-      <div id="kind" class="chips" hidden><button data-kind="apt" class="on">Căn hộ</button><button data-kind="low">Nhà liền kề</button></div>
+      <div id="kind" class="chips" hidden><button data-kind="apt" class="on">Căn hộ</button><button data-kind="low"><span class="lg">Nhà liền kề</span><span class="sm">Liền kề</span></button></div>
       <select id="floor" hidden></select>
       <div id="zooms" class="chips"><button data-z="all" class="on">Toàn tầng</button><button data-z="P1">P1</button><button data-z="P2">P2</button><button data-z="P3">P3</button></div>
       <div id="filters" class="chips"></div>
+      <p id="planTip">Bấm vào một căn để xem diện tích, hướng và ảnh 360°</p>
     </div>
     <div id="aptBody">
     <div id="planWrap">
@@ -118,7 +121,7 @@
   // Mỗi dự án là một thư mục trong projects/. Mở dự án khác: index.html?p=ten-thu-muc
   (function () {
     const p = (new URLSearchParams(location.search).get('p') || 'picity-eden-park').replace(/[^\w-]/g, '');
-    const v = '?v=202612291024';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
+    const v = '?v=202612291054';                          // tools/dong_goi.ps1 điền số phiên bản, để trình duyệt không lẫn file cũ với file mới
     for (const f of ['projects/' + p + '/project.js', 'projects/' + p + '/decor.js','projects/' + p + '/plan.js', 'projects/' + p + '/roads.js', 'projects/' + p + '/roadsel.js', 'projects/' + p + '/rail.js', 'projects/' + p + '/location.js', 'projects/' + p + '/lowrise.js', 'projects/' + p + '/amenities.js', 'projects/' + p + '/floors.js', 'projects/' + p + '/site3d.js', 'projects/' + p + '/mau.js', 'app.js'])
       document.write('<script src="' + f + v + '"><\/script>');
     window.ASSET = { dir: 'projects/' + p + '/', v: v };          // cho file tải sau (mô hình chi tiết)
