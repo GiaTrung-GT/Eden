@@ -847,6 +847,7 @@
   function flyTo(to, name) {
     const from = { ...view }, start = performance.now(), turn = ((to.yaw - from.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
     cancelAnimationFrame(flying);
+    $$('#scope button').forEach(b => b.classList.toggle('on', b.dataset.scope === name));   // ghi ngay đích đến, nút Back đọc theo đây
     const step = now => {
       const k = Math.min(1, Math.max(0, (now - start) / 900)), e = k * k * (3 - 2 * k);
       view.dist = from.dist * Math.pow(to.dist / from.dist, e); view.pitch = from.pitch + (to.pitch - from.pitch) * e;
@@ -1510,7 +1511,10 @@
   }
 
   /* ---------- Chuyển mục ---------- */
+  const trail = [];                            // các mục đã đi qua, để nút Back quay lại: { tab, n: số lớp đang mở lúc rời đi, card }
+  let returning = false, depth = 0, undoing = false;
   function show(tab) {
+    if (tab !== state.tab && !returning) trail.push({ tab: state.tab, n: layers().length, card });
     state.tab = tab; stop(); card = null; level3d = 0; chosen = 0; setHot(null);
     if (focused) { focused = null; cancelAnimationFrame(flying); view.tx = view.ty = 0; view.tz = 25; view.dist = 430; view.pitch = rad(34); }
     markTower();
@@ -1530,12 +1534,57 @@
     if (tab === 'plan' && selected !== null) pick(selected);
     redraw();
   }
-  $$('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
+  $$('#tabs button').forEach(b => b.onclick = () => {
+    show(b.dataset.tab);
+    trail.length = 0; if (b.dataset.tab !== 'home') trail.push({ tab: 'home', n: 0 });   // bấm thanh mục: Back về Tổng thể rồi mới rời trang
+  });
   $$('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+
+  /* ---------- Nút Back của điện thoại và trình duyệt ---------- */
+  // Mỗi lớp đang mở (ảnh, thẻ, bảng căn, mục vừa chuyển sang) ứng với một bước lịch sử: Back đóng lớp trên cùng, hết lớp mới rời trang
+  function inArea() { return $('#scope button[data-scope=area]').classList.contains('on'); }
+  function layers() {                          // lớp đang mở trong mục hiện tại, xếp từ dưới lên trên
+    return [
+      [state.tab === 'home' && inArea(), () => goScope('site')],
+      [state.tab === 'home' && !!card && !inArea(), () => openTower(null)],
+      [state.tab === 'plan' && selected !== null && !$('#planWrap').hidden, () => pick(null)],
+      [state.tab === 'amen' && !$('#amCard').hidden, () => { $('#amCard').hidden = true; }],
+      [$('#panoWrap').classList.contains('full'), () => panoFull(false)],
+      [!$('#viewer').hidden, () => { $('#viewer').hidden = true; }],
+    ].filter(l => l[0]).map(l => l[1]);
+  }
+  function goBack() {
+    const t = trail.pop();
+    returning = true; show(t.tab); returning = false;
+    if (t.card && view.dist < FAR) openTower(t.card);       // đang xem tháp nào thì mở lại tháp đó
+  }
+  function sync() {                            // khớp số bước lịch sử với số lớp đang mở
+    if (undoing) return;
+    const n = trail.reduce((s, t) => s + 1 + t.n, 0) + layers().length;
+    while (depth < n) history.pushState({ back: ++depth }, '');
+    if (depth > n) { undoing = true; history.go(n - depth); }        // khách tự đóng bằng nút × thì bỏ bước thừa
+  }
+  for (const type of ['click', 'pointerup', 'keyup', 'change']) addEventListener(type, () => setTimeout(sync), true);
+  let zoomed = 0;
+  addEventListener('wheel', () => { clearTimeout(zoomed); zoomed = setTimeout(sync, 300); }, { capture: true, passive: true });
+  addEventListener('popstate', e => {
+    const d = (e.state && e.state.back) || 0;
+    if (undoing) { undoing = false; depth = d; return sync(); }
+    if (d > depth) { undoing = true; return history.go(depth - d); }          // nút Tiến: không mở lại
+    let closed = 0;
+    for (let k = depth - d; k > 0; k--, closed++) {
+      const top = layers().pop();
+      if (top) top(); else if (trail.length) goBack(); else break;
+    }
+    depth = d;
+    if (!closed && !d) return history.back();   // không còn gì để đóng thì rời trang như bình thường
+    sync();
+  });
 
   if (gl) { compile(); build(); loadMaps(); addEventListener('resize', redraw); canvas.addEventListener('webglcontextrestored', () => { compile(); build(); loadMaps(); redraw(); }); canvas.addEventListener('webglcontextlost', e => e.preventDefault()); redraw(); }
   else { $('#view3d .hint').textContent = 'Máy không hỗ trợ 3D. Vui lòng xem mục Mặt bằng.'; show('plan'); }
   const wanted = new URLSearchParams(location.search).get('mau');       // gửi khách đường dẫn thẳng tới nhà mẫu: ?mau=b
   if (wanted !== null && MAU) { mauWant = Math.max(0, MAU.types.findIndex(t => t.id === wanted)); show('mau'); }
+  trail.length = 0;                            // mở trang bằng đường dẫn thẳng thì Back rời trang ngay
   window.__app = { pano, mauSel,  state, view, pick, show, selectRoute, openTower, towerCount, pickLot, setKind, amLevel, amPick, towerAt, sunHours, sunAt, units: PLAN.units };   // phục vụ kiểm thử
 })();
