@@ -33,6 +33,9 @@
       D: ['2 phòng ngủ', 51.92, 57.36], D1: ['2 phòng ngủ', 52.32, 57.63], D2: ['2 phòng ngủ', 52.07, 57.36],
       E: ['2 phòng ngủ +', 63.96, 71.12]
     },
+    typeName: { B1: 'B', D1: 'D', D2: 'D' },     // tên hiển thị gộp; diện tích vẫn lấy theo từng mẫu ở types
+    // ảnh mặt bằng minh họa trong mb/, theo tên hiển thị: <tên>.jpg (nhìn từ trên) và <tên>-3d.jpg (phối cảnh)
+    unitPlans: { S: 'of', S1: 'of', B: 'b', C: 'c', D: 'd', E: 'e' },
     zoom: {                       // khung nhìn mặt bằng: [x, y, rộng, cao] (y đã đảo dấu)
       all: [-236, -300, 182, 122], P1: [-151, -274, 92, 92], P2: [-234, -236, 82, 44], P3: [-234, -296, 82, 44]
     },

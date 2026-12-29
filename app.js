@@ -857,10 +857,11 @@
   const special = () => FL && FL.apartment[floor];
   const unitNo = u => special() ? (special().codes[u.t] || {})[u.n] : String(u.n).padStart(2, '0');
   const code = u => `${String(floor).padStart(2, '0')}.${unitNo(u)}-${u.t}`;
+  const typeName = u => (P.typeName || {})[u.type] || u.type;     // nhiều mẫu gần giống nhau có thể gộp chung một tên
   const shapes = PLAN.units.map(u => el('polygon', { class: 'u', points: u.poly.map(([x, y]) => x + ',' + -y).join(' '), fill: COLORS[P.types[u.type][0]] }));
   for (const [k, w, c] of [['f', 0.025, '#8b979c'], ['d', 0.035, '#34464d'], ['w', 0.07, '#1d2b30'], ['site', 0.2, '#c0472f']])
     el('path', { d: PLAN.lines[k], stroke: c, 'stroke-width': w, 'stroke-linecap': 'round' });
-  const texts = PLAN.units.map(u => { const n = el('text', { x: u.c[0], y: -u.c[1] }); n.textContent = unitNo(u) + ' · ' + u.type; return n; });
+  const texts = PLAN.units.map(u => { const n = el('text', { x: u.c[0], y: -u.c[1] }); n.textContent = unitNo(u) + ' · ' + typeName(u); return n; });
   const areaGroups = {};          // phủ lên những chỗ không phải căn hộ
   for (const f in FL ? FL.apartment : {}) {
     const g = areaGroups[f] = el('g', { style: 'display:none' });
@@ -904,15 +905,25 @@
     shapes[i].classList.add('sel');
     const spans = sunHours(u, floor);
     const vn = n => n.toLocaleString('vi-VN');
+    const type = typeName(u), plan = (P.unitPlans || {})[type];
+    const planSrc = view => `projects/${projectId}/mb/${plan}${view}.jpg`;
     panel.innerHTML = `<button class="close" aria-label="Đóng">×</button><h2>Căn ${code(u)}</h2><p class="muted">${P.towerNote[u.t]} · tầng ${floor}</p>`
       + (!special() && P.unconfirmed.includes(u.t) ? '<p class="warn">Mã căn tạm, đang đối chiếu với bản vẽ.</p>' : '')
-      + `<dl><dt>Loại căn</dt><dd>${u.type} · ${bed}</dd><dt>Diện tích thông thủy</dt><dd>${vn(usable)} m²</dd><dt>Diện tích tim tường</dt><dd>${vn(gross)} m²</dd>`
+      + (plan ? `<figure class="mb">`
+        + [['', 'Mặt bằng'], ['-3d', 'Phối cảnh']].map(([v, t]) => `<button><img src="${planSrc(v)}" alt="${t} mẫu căn ${type}"><span>${t}</span></button>`).join('')
+        + '<figcaption>Bấm vào ảnh để phóng to. Hình minh họa mẫu căn, căn thực tế có thể lật hoặc xoay theo vị trí.</figcaption></figure>' : '')
+      + `<dl><dt>Loại căn</dt><dd>${type} · ${bed}</dd><dt>Diện tích thông thủy</dt><dd>${vn(usable)} m²</dd><dt>Diện tích tim tường</dt><dd>${vn(gross)} m²</dd>`
       + `<dt>Hướng mặt thoáng</dt><dd>${[...new Set(u.face.map(f => dirName(P.xBearing - f)))].join(', ')}</dd>`
       + `<dt>Nắng trực tiếp</dt><dd>${spans.length ? spans.map(([a, b]) => hhmm(a) + '–' + hhmm(b)).join('<br>') : 'Không có'}</dd></dl>`
       + `<button class="primary">Xem nắng trên mô hình</button><p class="note">Giờ nắng ước tính, chưa tính công trình ngoài dự án và ban công, lam che.</p>`;
     panel.hidden = false;
     panel.querySelector('.close').onclick = () => pick(null);
     panel.querySelector('.primary').onclick = () => show('sun');
+    panel.querySelectorAll('.mb button').forEach(b => b.onclick = () => {
+      const img = b.querySelector('img');
+      openViewer(img.getAttribute('src'), img.alt, img.alt + ' · hình minh họa, nội thất tham khảo');
+    });
+    panel.scrollTop = 0;
   }
 
   const planPts = new Map(); let moved = 0, gap = 0, downUnit = -1;
@@ -955,7 +966,7 @@
     PLAN.units.forEach((u, i) => {
       const no = unitNo(u);
       shapes[i].style.display = no === undefined ? 'none' : '';
-      texts[i].textContent = no === undefined ? '' : no + ' · ' + u.type;
+      texts[i].textContent = no === undefined ? '' : no + ' · ' + typeName(u);
     });
     if (selected !== null) pick(unitNo(PLAN.units[selected]) === undefined ? null : selected);
   }
@@ -1089,11 +1100,15 @@
     $('#amPhotos').innerHTML = photos.map(p => `<button><img loading="lazy" src="${amPath('am/' + p.file + '-nho.jpg')}" alt=""><span>${p.name}</span></button>`).join('');
     $$('#amPhotos button').forEach((b, k) => b.onclick = () => amView(photos[k].file, photos[k].name));
   }
-  function amView(file, name) {
-    $('#viewer img').src = amPath('am/' + file + '.jpg'); $('#viewer img').alt = name;
-    $('#viewer p').textContent = name + ' · ' + amKind(file);
-    $('#viewer p').classList.toggle('ref', /^tk-/.test(file));
+  function openViewer(src, alt, caption, ref) {   // xem ảnh toàn màn hình (tiện ích, mặt bằng căn)
+    $('#viewer img').src = src; $('#viewer img').alt = alt;
+    $('#viewer p').textContent = caption;
+    $('#viewer p').classList.toggle('ref', !!ref);
     $('#viewer').hidden = false;
+  }
+  $('#viewer').onclick = () => { $('#viewer').hidden = true; };
+  function amView(file, name) {
+    openViewer(amPath('am/' + file + '.jpg'), name, name + ' · ' + amKind(file), /^tk-/.test(file));
   }
   // show: cuộn tới phần còn lại (danh sách khi bấm ghim, sơ đồ khi bấm danh sách)
   function amPreview(it) {
@@ -1127,10 +1142,11 @@
     $$('#amLevels button').forEach((b, i) => b.onclick = () => amLevel(i));
     $('#amBox').onclick = () => $('#amMap').classList.toggle('zoom');
     $('#amNote').textContent = AMEN.note;
-    const viewer = $('#viewer'), close = () => { viewer.hidden = true; };
-    viewer.onclick = close;
-    addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (viewer.hidden) $('#amCard').hidden = true; else close(); });
   }
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('#viewer').hidden) $('#amCard').hidden = true; else $('#viewer').hidden = true;
+  });
   // ảnh chỉ tải khi khách mở mục Tiện ích
   function amOpen() {
     if (amSel.level < 0) amLevel(0);
