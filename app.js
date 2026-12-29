@@ -298,7 +298,7 @@
   /* ---------- Mô hình chi tiết xuất từ SketchUp (model3d.js) ----------
      Mỗi đỉnh 12 byte: toạ độ cm (Int16 x3), pháp tuyến (Int8 x3), màu (Uint8 x3). Tách riêng từng tháp,
      từng căn liền kề để tô xanh khi khách chỉ vào. */
-  function buildModel(done) {
+  function buildModel(done, fail) {
     const M3 = window.MODEL3D, bin = atob(M3.data), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const dv = new DataView(bytes.buffer); let o = 0;
@@ -373,7 +373,7 @@
         }
       }
     }
-    (function slice() {
+    (function slice() { try {
       const until = performance.now() + 14;
       while (stack.length && performance.now() < until) emit(stack.pop());
       if (stack.length) return setTimeout(slice);
@@ -381,11 +381,12 @@
         const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(P.buf, 0, P.n * 12), gl.STATIC_DRAW);
         return { id, b, n: P.n };
       }));
-    })();
+    } catch (e) { fail(e); } })();
   }
   function showModel() {
     const into = meshes;                  // nếu trình duyệt dựng lại cảnh giữa chừng thì bỏ kết quả cũ
-    buildModel(model => { if (into === meshes) { into.model = model; canvas.dataset.model = 'ready'; redraw(); } });
+    try { buildModel(model => { if (into === meshes) { into.model = model; canvas.dataset.model = 'ready'; redraw(); } }, modelError); }
+    catch (e) { modelError(e); }
   }
   function drawModel() {
     gl.uniform1f(loc.unit, 0.01);
@@ -399,13 +400,15 @@
     }
     gl.uniform1f(loc.unit, 1); gl.uniform1f(loc.hot, 0);
   }
-  // tải sau khi trang đã hiện, để khách không phải chờ; trong lúc chờ dùng hình khối đơn giản
-  let modelAsked = false;
+  // tải sau khi trang đã hiện; trong lúc chờ chỉ hiện nền dự án và dòng "Đang tải", tải lỗi mới dùng hình khối đơn giản
+  let modelAsked = false, modelFailed = false;
+  const modelPending = () => !!(P.model3d && window.ASSET && !meshes.model && !modelFailed);
+  function modelError(e) { console.error('Không tải được mô hình 3D, dùng hình khối đơn giản', e); modelFailed = true; canvas.dataset.model = 'failed'; redraw(); }
   function loadModel() {
     if (!P.model3d || !window.ASSET || modelAsked) return;
     modelAsked = true;
     const s = document.createElement('script'); s.src = ASSET.dir + 'model3d.js' + ASSET.v;
-    s.onload = showModel;
+    s.onload = showModel; s.onerror = modelError;
     document.body.append(s);
   }
 
@@ -504,7 +507,8 @@
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const cam = camera(w / h); mvp = cam.m;
     const sun = sunAt(state.month, state.minutes), s = sunVec(sun), day = s[2] > 0;
-    const sunMode = !!smap && state.tab === 'sun' && s[2] > 0.03 && view.dist < FAR, box = sunMode && sunBox(s);
+    const wait = modelPending(); $('#loading').hidden = !wait;
+    const sunMode = !wait && !!smap && state.tab === 'sun' && s[2] > 0.03 && view.dist < FAR, box = sunMode && sunBox(s);
     if (sunMode) shadowMap(box, s);
     ({ prog, loc } = sunMode ? SUN : MAIN); gl.useProgram(prog);
     if (sunMode) {
@@ -529,7 +533,7 @@
     gl.depthMask(true);
     gl.uniform1f(loc.lit, 1);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
-    if (meshes.model) drawModel(); else {
+    if (meshes.model) drawModel(); else if (!wait) {
     draw(meshes.solid);
     for (const t of meshes.towers) { gl.uniform1f(loc.hot, t.id === hot || t.id === card ? 1 : 0); draw(t); }
     for (const id of new Set([hot, card])) {
@@ -539,13 +543,15 @@
     }
     }
     gl.uniform1f(loc.hot, 0);
-    draw(meshes.decor);
+    if (!wait) draw(meshes.decor);
     gl.disable(gl.POLYGON_OFFSET_FILL);
-    drawMapped(meshes.deck, maps.roof);
-    if (!maps.roof) draw(meshes.roof);                   // không có ảnh nền thì chỉ vẽ hồ bơi
+    if (!wait) {
+      drawMapped(meshes.deck, maps.roof);
+      if (!maps.roof) draw(meshes.roof);                 // không có ảnh nền thì chỉ vẽ hồ bơi
+    }
     gl.uniform1f(loc.lit, 0); draw(meshes.lines, gl.LINES);
 
-    if (s[2] > 0.03 && !sunMode) {                       // bóng đổ đơn giản ở các thẻ khác
+    if (s[2] > 0.03 && !sunMode && !wait) {                       // bóng đổ đơn giản ở các thẻ khác
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.enable(gl.STENCIL_TEST); gl.depthMask(false); gl.uniform1f(loc.a, 0.3);
       gl.stencilFunc(gl.NOTEQUAL, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
@@ -577,7 +583,7 @@
   const me = addLabel('button', P.name, CX, CY, F.top, d => d >= FAR, 'me');
   me.el.onclick = () => goScope('site');
   const towerLabels = P.labels.map(([id, x, y]) => {
-    const l = addLabel('button', 'Tháp ' + id, x, y, F.top + 4, d => d < FAR, '', id);
+    const l = addLabel('button', 'Tháp ' + id, x, y, F.top + 4, d => d < FAR && !modelPending(), '', id);
     l.el.onclick = () => { if (state.tab !== 'home') show('home'); openTower(id); };
     l.el.onmouseenter = () => setHot(id); l.el.onmouseleave = () => setHot(null);
     return l;
