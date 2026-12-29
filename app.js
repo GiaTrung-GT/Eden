@@ -1519,6 +1519,7 @@
   let returning = false, depth = 0, undoing = false;
   function show(tab) {
     if (tab !== state.tab && !returning) trail.push({ tab: state.tab, n: layers().length, card });
+    if (tab === 'home' && selected !== null) pick(null);     // ra Tổng thể là xem xong căn đó: lần sau vào Mặt bằng thấy mặt bằng, không còn bảng căn cũ
     state.tab = tab; stop(); card = null; level3d = 0; chosen = 0; setHot(null);
     if (focused) { focused = null; cancelAnimationFrame(flying); view.tx = view.ty = 0; view.tz = 25; view.dist = 430; view.pitch = rad(34); }
     markTower();
